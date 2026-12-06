@@ -14,6 +14,8 @@ import com.colourmaster.shahid.free.core.storage.db.PlayerStatsEntity
 import com.colourmaster.shahid.free.core.storage.db.UnlockedItemEntity
 import com.colourmaster.shahid.free.game.models.BoosterType
 import com.colourmaster.shahid.free.game.models.GameMode
+import com.colourmaster.shahid.free.game.engine.BallSortEngine
+import com.colourmaster.shahid.free.game.engine.ProgressionManager
 import com.colourmaster.shahid.free.game.models.GameState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -31,6 +33,16 @@ class GameRepository(private val db: ColourMasterDatabase) {
         db.levelProgressDao().observeByMode(mode.name).map { list ->
             list.associateBy { it.levelId }
         }
+
+    fun observeHighestUnlocked(mode: GameMode): Flow<Int> =
+        observeLevelProgress(mode).map { map ->
+            ProgressionManager.computeHighestUnlocked(map.keys)
+        }
+
+    suspend fun isLevelUnlocked(mode: GameMode, levelId: Int): Boolean {
+        val completedIds = db.levelProgressDao().getCompletedLevelIds(mode.name).toSet()
+        return ProgressionManager.isLevelUnlocked(mode, levelId, completedIds)
+    }
 
     fun observeAllProgress(): Flow<List<LevelProgressEntity>> =
         db.levelProgressDao().observeAll()
@@ -62,6 +74,13 @@ class GameRepository(private val db: ColourMasterDatabase) {
                         timestampMillis = System.currentTimeMillis()
                     )
                 )
+            } else {
+                val existing = db.playerStatsDao().getStats()!!
+                val classicCompleted = db.levelProgressDao().getCompletedLevelIds(GameMode.CLASSIC.name).toSet()
+                val legitimateHighest = ProgressionManager.computeHighestUnlocked(classicCompleted)
+                if (existing.highestUnlockedLevel != legitimateHighest) {
+                    db.playerStatsDao().upsertStats(existing.copy(highestUnlockedLevel = legitimateHighest))
+                }
             }
 
             val starterBoosters = mapOf(
@@ -132,6 +151,7 @@ class GameRepository(private val db: ColourMasterDatabase) {
     }
 
     suspend fun recordLevelWin(state: GameState): Int {
+        if (!BallSortEngine.isWin(state.tubes)) return 0
         val now = System.currentTimeMillis()
         val today = DateUtils.todayKey(now)
         val yesterday = DateUtils.yesterdayKey(now)
@@ -144,7 +164,7 @@ class GameRepository(private val db: ColourMasterDatabase) {
             val stats = db.playerStatsDao().getStats() ?: PlayerStatsEntity()
             val prevProgress = db.levelProgressDao().getProgress(cfg.mode.name, cfg.levelId)
             val isFirstCompletion = prevProgress == null
-            coinsEarned = if (isFirstCompletion) cfg.coinReward else (cfg.coinReward / 3).coerceAtLeast(10)
+            coinsEarned = if (isFirstCompletion) cfg.coinReward else 0
 
             val newBestStars = maxOf(prevProgress?.stars ?: 0, state.starsEarned)
             val starDelta = (newBestStars - (prevProgress?.stars ?: 0)).coerceAtLeast(0)
@@ -188,11 +208,8 @@ class GameRepository(private val db: ColourMasterDatabase) {
                 minOf(stats.bestCompletionSeconds, state.elapsedSeconds.coerceAtLeast(1))
             }
 
-            val nextHighest = if (cfg.mode == GameMode.CLASSIC && cfg.levelId >= stats.highestUnlockedLevel) {
-                cfg.levelId + 1
-            } else {
-                stats.highestUnlockedLevel
-            }
+            val classicCompleted = db.levelProgressDao().getCompletedLevelIds(GameMode.CLASSIC.name).toSet()
+            val nextHighest = ProgressionManager.computeHighestUnlocked(classicCompleted)
 
             val isPerfect = state.starsEarned == 3 && state.usedHintsCount == 0 && state.usedBoostersCount == 0
             val updatedStats = stats.copy(
@@ -213,15 +230,17 @@ class GameRepository(private val db: ColourMasterDatabase) {
             )
             db.playerStatsDao().upsertStats(updatedStats)
 
-            db.coinTransactionDao().insert(
-                CoinTransactionEntity(
-                    amount = coinsEarned,
-                    reason = "${cfg.mode.title} Level ${cfg.levelId} Cleared",
-                    category = "LEVEL_WIN",
-                    balanceAfter = newCoins,
-                    timestampMillis = now
+            if (coinsEarned > 0) {
+                db.coinTransactionDao().insert(
+                    CoinTransactionEntity(
+                        amount = coinsEarned,
+                        reason = "${cfg.mode.title} Level ${cfg.levelId} Cleared",
+                        category = "LEVEL_WIN",
+                        balanceAfter = newCoins,
+                        timestampMillis = now
+                    )
                 )
-            )
+            }
 
             db.gameHistoryDao().insert(
                 GameHistoryEntity(

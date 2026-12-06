@@ -95,6 +95,7 @@ import com.colourmaster.shahid.free.core.designsystem.components.CmPrimaryButton
 import com.colourmaster.shahid.free.core.designsystem.components.CmScreenBackground
 import com.colourmaster.shahid.free.core.designsystem.components.CmSecondaryButton
 import com.colourmaster.shahid.free.core.di.AppContainer
+import com.colourmaster.shahid.free.game.engine.ProgressionManager
 import com.colourmaster.shahid.free.game.models.BoosterType
 import com.colourmaster.shahid.free.game.models.GameMode
 import com.colourmaster.shahid.free.game.models.GameState
@@ -757,46 +758,68 @@ fun LevelCompletedOverlay(
                             },
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        val nextInteraction = remember { MutableInteractionSource() }
-                        val nextScale by rememberPressScale(nextInteraction, settings.reducedMotion, 0.96f)
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .scale(nextScale)
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(Color(0xFF7B2CBF), Color(0xFFE03E8C), Color(0xFFFF6B9E))
+                        val hasNextLevel = state.levelConfig.levelId < ProgressionManager.MAX_LEVEL_ID &&
+                            state.levelConfig.mode != GameMode.DAILY_CHALLENGE
+                        if (hasNextLevel) {
+                            val nextInteraction = remember { MutableInteractionSource() }
+                            val nextScale by rememberPressScale(nextInteraction, settings.reducedMotion, 0.96f)
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .scale(nextScale)
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(Color(0xFF7B2CBF), Color(0xFFE03E8C), Color(0xFFFF6B9E))
+                                        )
                                     )
-                                )
-                                .clickable(
-                                    interactionSource = nextInteraction,
-                                    indication = null,
-                                    enabled = !actionTaken
-                                ) {
-                                    actionTaken = true
-                                    onHapticTap()
-                                    onNextLevel()
-                                }
-                                .padding(vertical = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Surface(
-                                color = Color.Transparent,
-                                shape = RoundedCornerShape(20.dp),
-                                border = BorderStroke(1.5.dp, Color(0xFFFFD166).copy(alpha = 0.8f)),
-                                modifier = Modifier.matchParentSize()
-                            ) {}
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    .clickable(
+                                        interactionSource = nextInteraction,
+                                        indication = null,
+                                        enabled = !actionTaken
+                                    ) {
+                                        actionTaken = true
+                                        onHapticTap()
+                                        onNextLevel()
+                                    }
+                                    .padding(vertical = 14.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                Surface(
+                                    color = Color.Transparent,
+                                    shape = RoundedCornerShape(20.dp),
+                                    border = BorderStroke(1.5.dp, Color(0xFFFFD166).copy(alpha = 0.8f)),
+                                    modifier = Modifier.matchParentSize()
+                                ) {}
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                    Text(
+                                        text = "Next Level",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = Color.White,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFF06D6A0).copy(alpha = 0.16f),
+                                border = BorderStroke(1.dp, Color(0xFF06D6A0).copy(alpha = 0.6f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
                                 Text(
-                                    text = "Next Level",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.ExtraBold
+                                    text = if (state.levelConfig.mode == GameMode.DAILY_CHALLENGE)
+                                        "Today's Challenge Completed!"
+                                    else "Final Level Mastered!",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = Color(0xFF6EE7B7),
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(vertical = 10.dp)
                                 )
                             }
                         }

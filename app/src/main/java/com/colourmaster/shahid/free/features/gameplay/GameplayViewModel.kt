@@ -7,6 +7,7 @@ import com.colourmaster.shahid.free.core.common.DateUtils
 import com.colourmaster.shahid.free.core.di.AppContainer
 import com.colourmaster.shahid.free.core.storage.datastore.AppSettings
 import com.colourmaster.shahid.free.game.engine.BallSortEngine
+import com.colourmaster.shahid.free.game.engine.ProgressionManager
 import com.colourmaster.shahid.free.game.engine.MoveOutcome
 import com.colourmaster.shahid.free.game.generator.LevelGenerator
 import com.colourmaster.shahid.free.game.models.BoosterType
@@ -76,6 +77,17 @@ class GameplayViewModel(
         viewModelScope.launch {
             _uiState.value = GameplayUiState(isLoading = true)
             outcomeRecorded = false
+            if (!container.gameRepository.isLevelUnlocked(mode, levelId)) {
+                _uiState.value = GameplayUiState(
+                    isLoading = false,
+                    errorMessage = if (levelId !in 1..ProgressionManager.MAX_LEVEL_ID) {
+                        "Invalid level #$levelId."
+                    } else {
+                        ProgressionManager.unlockRequirementMessage(levelId)
+                    }
+                )
+                return@launch
+            }
             val loaded = withContext(Dispatchers.Default) {
                 if (resumeSaved) {
                     container.gameRepository.getActiveGame()?.takeIf { it.status == GameStatus.PLAYING }
@@ -250,6 +262,14 @@ class GameplayViewModel(
         val current = _uiState.value.gameState ?: return
         val nextId = current.levelConfig.levelId + 1
         viewModelScope.launch {
+            if (nextId > ProgressionManager.MAX_LEVEL_ID) {
+                _events.emit("You completed all ${ProgressionManager.MAX_LEVEL_ID} levels in ${current.levelConfig.mode.title}!")
+                return@launch
+            }
+            if (!container.gameRepository.isLevelUnlocked(current.levelConfig.mode, nextId)) {
+                _events.emit(ProgressionManager.unlockRequirementMessage(nextId))
+                return@launch
+            }
             _uiState.value = GameplayUiState(isLoading = true)
             outcomeRecorded = false
             val nextState = withContext(Dispatchers.Default) {

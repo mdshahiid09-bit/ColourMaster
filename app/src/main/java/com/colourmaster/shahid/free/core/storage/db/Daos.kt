@@ -29,6 +29,9 @@ interface LevelProgressDao {
     @Query("SELECT * FROM level_progress WHERE mode = :mode AND levelId = :levelId")
     suspend fun getProgress(mode: String, levelId: Int): LevelProgressEntity?
 
+    @Query("SELECT levelId FROM level_progress WHERE mode = :mode")
+    suspend fun getCompletedLevelIds(mode: String): List<Int>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertProgress(progress: LevelProgressEntity)
 
