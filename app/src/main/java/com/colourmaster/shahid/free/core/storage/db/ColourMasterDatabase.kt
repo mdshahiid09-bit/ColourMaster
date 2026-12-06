@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -19,7 +21,7 @@ import androidx.room.RoomDatabase
         DailyChallengeEntity::class,
         RewardClaimEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class ColourMasterDatabase : RoomDatabase() {
@@ -39,13 +41,26 @@ abstract class ColourMasterDatabase : RoomDatabase() {
         @Volatile
         private var INSTANCE: ColourMasterDatabase? = null
 
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE player_stats ADD COLUMN totalCoinsEarned INTEGER NOT NULL DEFAULT 250")
+                db.execSQL("ALTER TABLE player_stats ADD COLUMN totalCoinsSpent INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE player_stats ADD COLUMN hintsUsedTotal INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE player_stats ADD COLUMN undoUsedTotal INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE player_stats ADD COLUMN consecutiveWins INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         fun getInstance(context: Context): ColourMasterDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     ColourMasterDatabase::class.java,
                     "colour_master.db"
-                ).build().also { INSTANCE = it }
+                )
+                    .addMigrations(MIGRATION_1_2)
+                    .build()
+                    .also { INSTANCE = it }
             }
         }
     }

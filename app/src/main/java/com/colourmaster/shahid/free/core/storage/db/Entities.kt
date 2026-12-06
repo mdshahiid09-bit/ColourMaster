@@ -18,7 +18,12 @@ data class PlayerStatsEntity(
     val lastPlayedDateKey: String? = null,
     val highestUnlockedLevel: Int = 1,
     val perfectCompletions: Int = 0,
-    val boostersUsedTotal: Int = 0
+    val boostersUsedTotal: Int = 0,
+    val totalCoinsEarned: Int = 250,
+    val totalCoinsSpent: Int = 0,
+    val hintsUsedTotal: Int = 0,
+    val undoUsedTotal: Int = 0,
+    val consecutiveWins: Int = 0
 )
 
 @Entity(tableName = "level_progress", primaryKeys = ["mode", "levelId"])

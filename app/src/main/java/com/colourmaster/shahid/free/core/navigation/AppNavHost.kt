@@ -15,6 +15,7 @@ import com.colourmaster.shahid.free.core.di.AppContainer
 import com.colourmaster.shahid.free.core.storage.datastore.AppSettings
 import com.colourmaster.shahid.free.features.customization.AnimationSettingsScreen
 import com.colourmaster.shahid.free.features.customization.AppearanceSettingsScreen
+import com.colourmaster.shahid.free.features.customization.AvatarCustomizationScreen
 import com.colourmaster.shahid.free.features.customization.BackgroundCustomizationScreen
 import com.colourmaster.shahid.free.features.customization.BallCustomizationScreen
 import com.colourmaster.shahid.free.features.customization.ColorCustomizationScreen
@@ -154,7 +155,8 @@ fun AppNavHost(
                 onOpenProgression = { navController.navigate(Screen.LevelProgression.route) },
                 onOpenHistory = { navController.navigate(Screen.GameHistory.route) },
                 onOpenStreak = { navController.navigate(Screen.StreakTracking.route) },
-                onOpenLeaderboard = { navController.navigate(Screen.Leaderboard.route) }
+                onOpenLeaderboard = { navController.navigate(Screen.Leaderboard.route) },
+                onOpenAvatar = { navController.navigate(Screen.AvatarCustomization.route) }
             )
         }
         composable(Screen.ModeSelection.route) {
@@ -334,6 +336,9 @@ fun AppNavHost(
                 onCreateNew = { navController.navigate(Screen.CustomThemeStudio.createRoute()) }
             )
         }
+        composable(Screen.AvatarCustomization.route) {
+            AvatarCustomizationScreen(container = container, onBack = { navController.popBackStack() })
+        }
 
         // E. Economy
         composable(Screen.CoinWallet.route) {
@@ -381,21 +386,38 @@ fun AppNavHost(
             PurchaseInterfaceScreen(onBack = { navController.popBackStack() })
         }
 
-        // F. Settings & Info
+        // F. Settings & Info (Central Feature Hub)
         composable(Screen.GeneralSettings.route) {
             GeneralSettingsScreen(
                 container = container,
                 onBack = { navController.popBackStack() },
+                onOpenModes = { navController.navigate(Screen.ModeSelection.route) },
+                onOpenLevelMap = { navController.navigate(Screen.LevelMap.createRoute(GameMode.CLASSIC)) },
+                onOpenDailyPuzzle = { navController.navigate(Screen.DailyChallenge.route) },
+                onOpenProgression = { navController.navigate(Screen.LevelProgression.route) },
+                onOpenHistory = { navController.navigate(Screen.GameHistory.route) },
+                onOpenRewards = { navController.navigate(Screen.RewardCenter.route) },
+                onOpenShop = { navController.navigate(Screen.BoosterShop.route) },
+                onOpenWallet = { navController.navigate(Screen.CoinWallet.route) },
+                onOpenAppearance = { navController.navigate(Screen.AppearanceSettings.route) },
+                onOpenColorCustom = { navController.navigate(Screen.ColorCustomization.route) },
+                onOpenTubeCustom = { navController.navigate(Screen.TubeCustomization.route) },
+                onOpenBgCustom = { navController.navigate(Screen.BackgroundCustomization.route) },
+                onOpenAvatar = { navController.navigate(Screen.AvatarCustomization.route) },
+                onOpenAchievements = { navController.navigate(Screen.AchievementCenter.route) },
+                onOpenStats = { navController.navigate(Screen.PlayerStatistics.route) },
+                onOpenStreaks = { navController.navigate(Screen.StreakTracking.route) },
+                onOpenLeaderboard = { navController.navigate(Screen.Leaderboard.route) },
                 onOpenAudio = { navController.navigate(Screen.AudioSettings.route) },
                 onOpenHaptics = { navController.navigate(Screen.HapticSettings.route) },
                 onOpenGameplay = { navController.navigate(Screen.GameplaySettings.route) },
-                onOpenLanguage = { navController.navigate(Screen.LanguageSettings.route) },
+                onOpenAnimations = { navController.navigate(Screen.AnimationSettings.route) },
                 onOpenAccessibility = { navController.navigate(Screen.AccessibilitySettings.route) },
+                onOpenLanguage = { navController.navigate(Screen.LanguageSettings.route) },
                 onOpenData = { navController.navigate(Screen.DataManagement.route) },
                 onOpenPrivacy = { navController.navigate(Screen.PrivacyPolicy.route) },
                 onOpenHelp = { navController.navigate(Screen.HelpSupport.route) },
-                onOpenAbout = { navController.navigate(Screen.About.route) },
-                onOpenAppearance = { navController.navigate(Screen.AppearanceSettings.route) }
+                onOpenAbout = { navController.navigate(Screen.About.route) }
             )
         }
         composable(Screen.AudioSettings.route) {

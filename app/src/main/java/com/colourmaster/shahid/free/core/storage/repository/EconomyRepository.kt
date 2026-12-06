@@ -47,7 +47,12 @@ class EconomyRepository(private val db: ColourMasterDatabase) {
                 return@withTransaction Result.failure(IllegalStateException("Insufficient coins (need $totalCost)"))
             }
             val newBalance = stats.coins - totalCost
-            db.playerStatsDao().upsertStats(stats.copy(coins = newBalance))
+            db.playerStatsDao().upsertStats(
+                stats.copy(
+                    coins = newBalance,
+                    totalCoinsSpent = stats.totalCoinsSpent + totalCost
+                )
+            )
             val prevQty = db.boosterDao().getBooster(type.name)?.quantity ?: 0
             db.boosterDao().upsert(BoosterInventoryEntity(type.name, prevQty + quantity))
             db.coinTransactionDao().insert(
@@ -74,7 +79,12 @@ class EconomyRepository(private val db: ColourMasterDatabase) {
             }
             val now = System.currentTimeMillis()
             val newBalance = stats.coins - cost
-            db.playerStatsDao().upsertStats(stats.copy(coins = newBalance))
+            db.playerStatsDao().upsertStats(
+                stats.copy(
+                    coins = newBalance,
+                    totalCoinsSpent = stats.totalCoinsSpent + cost
+                )
+            )
             db.unlockedItemDao().insert(UnlockedItemEntity(itemKey, now))
             db.coinTransactionDao().insert(
                 CoinTransactionEntity(
@@ -98,7 +108,12 @@ class EconomyRepository(private val db: ColourMasterDatabase) {
             val now = System.currentTimeMillis()
             val stats = db.playerStatsDao().getStats() ?: PlayerStatsEntity()
             val newBalance = stats.coins + coins
-            db.playerStatsDao().upsertStats(stats.copy(coins = newBalance))
+            db.playerStatsDao().upsertStats(
+                stats.copy(
+                    coins = newBalance,
+                    totalCoinsEarned = stats.totalCoinsEarned + coins
+                )
+            )
             db.rewardClaimDao().insert(RewardClaimEntity(claimKey, coins, now))
             db.coinTransactionDao().insert(
                 CoinTransactionEntity(
@@ -126,7 +141,12 @@ class EconomyRepository(private val db: ColourMasterDatabase) {
             val now = System.currentTimeMillis()
             val stats = db.playerStatsDao().getStats() ?: PlayerStatsEntity()
             val newBalance = stats.coins + ach.rewardCoins
-            db.playerStatsDao().upsertStats(stats.copy(coins = newBalance))
+            db.playerStatsDao().upsertStats(
+                stats.copy(
+                    coins = newBalance,
+                    totalCoinsEarned = stats.totalCoinsEarned + ach.rewardCoins
+                )
+            )
             db.achievementDao().upsert(ach.copy(rewardClaimed = true))
             db.coinTransactionDao().insert(
                 CoinTransactionEntity(

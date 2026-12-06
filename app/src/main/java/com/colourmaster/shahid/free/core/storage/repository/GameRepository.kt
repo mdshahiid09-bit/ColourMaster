@@ -52,7 +52,7 @@ class GameRepository(private val db: ColourMasterDatabase) {
     suspend fun ensureSeeded() {
         db.withTransaction {
             if (db.playerStatsDao().getStats() == null) {
-                db.playerStatsDao().upsertStats(PlayerStatsEntity(coins = 250, highestUnlockedLevel = 1))
+                db.playerStatsDao().upsertStats(PlayerStatsEntity(coins = 250, totalCoinsEarned = 250, highestUnlockedLevel = 1))
                 db.coinTransactionDao().insert(
                     CoinTransactionEntity(
                         amount = 250,
@@ -117,6 +117,18 @@ class GameRepository(private val db: ColourMasterDatabase) {
 
     suspend fun clearActiveGame() {
         db.activeGameDao().clearActiveGame()
+    }
+
+    suspend fun recordBoosterUsage(type: BoosterType) {
+        db.withTransaction {
+            val stats = db.playerStatsDao().getStats() ?: PlayerStatsEntity()
+            val updated = stats.copy(
+                boostersUsedTotal = stats.boostersUsedTotal + 1,
+                hintsUsedTotal = stats.hintsUsedTotal + if (type == BoosterType.HINT) 1 else 0,
+                undoUsedTotal = stats.undoUsedTotal + if (type == BoosterType.UNDO) 1 else 0
+            )
+            db.playerStatsDao().upsertStats(updated)
+        }
     }
 
     suspend fun recordLevelWin(state: GameState): Int {
@@ -185,6 +197,7 @@ class GameRepository(private val db: ColourMasterDatabase) {
             val isPerfect = state.starsEarned == 3 && state.usedHintsCount == 0 && state.usedBoostersCount == 0
             val updatedStats = stats.copy(
                 coins = newCoins,
+                totalCoinsEarned = stats.totalCoinsEarned + coinsEarned,
                 totalGamesPlayed = stats.totalGamesPlayed + 1,
                 totalLevelsCompleted = stats.totalLevelsCompleted + 1,
                 totalMoves = stats.totalMoves + state.movesCount,
@@ -196,7 +209,7 @@ class GameRepository(private val db: ColourMasterDatabase) {
                 lastPlayedDateKey = today,
                 highestUnlockedLevel = nextHighest,
                 perfectCompletions = stats.perfectCompletions + (if (isPerfect) 1 else 0),
-                boostersUsedTotal = stats.boostersUsedTotal + state.usedBoostersCount
+                consecutiveWins = stats.consecutiveWins + 1
             )
             db.playerStatsDao().upsertStats(updatedStats)
 
@@ -238,7 +251,7 @@ class GameRepository(private val db: ColourMasterDatabase) {
                     totalGamesPlayed = stats.totalGamesPlayed + 1,
                     totalMoves = stats.totalMoves + state.movesCount,
                     totalPlaytimeSeconds = stats.totalPlaytimeSeconds + state.elapsedSeconds,
-                    boostersUsedTotal = stats.boostersUsedTotal + state.usedBoostersCount
+                    consecutiveWins = 0
                 )
             )
             db.gameHistoryDao().insert(
@@ -267,7 +280,7 @@ class GameRepository(private val db: ColourMasterDatabase) {
             db.achievementDao().clearAll()
             db.boosterDao().clearAll()
             db.unlockedItemDao().clearAll()
-            db.playerStatsDao().upsertStats(PlayerStatsEntity(coins = 250, highestUnlockedLevel = 1))
+            db.playerStatsDao().upsertStats(PlayerStatsEntity(coins = 250, totalCoinsEarned = 250, highestUnlockedLevel = 1))
         }
         ensureSeeded()
     }
@@ -282,10 +295,12 @@ class GameRepository(private val db: ColourMasterDatabase) {
             val progress = when (ach.achievementId) {
                 "first_victory" -> stats.totalLevelsCompleted
                 "ten_levels" -> stats.totalLevelsCompleted
+                "fifty_levels" -> stats.totalLevelsCompleted
                 "hundred_levels" -> stats.totalLevelsCompleted
                 "perfect_sort" -> stats.perfectCompletions
                 "daily_streak_7" -> stats.dailyStreak
                 "master_solver" -> stats.totalStars
+                "consecutive_5" -> stats.consecutiveWins
                 "no_hint_challenge" -> if (lastWin.usedHintsCount == 0 && lastWin.levelConfig.levelId >= 10) {
                     ach.currentProgress + 1
                 } else ach.currentProgress
@@ -308,8 +323,10 @@ class GameRepository(private val db: ColourMasterDatabase) {
     private fun defaultAchievements(): List<AchievementEntity> = listOf(
         AchievementEntity("first_victory", "First Victory", "Complete your very first Ball Sort level.", 1, 0, false, null, 50, false),
         AchievementEntity("ten_levels", "Rising Sorter", "Complete 10 levels across any game mode.", 10, 0, false, null, 100, false),
+        AchievementEntity("fifty_levels", "Half-Century Pro", "Complete 50 levels across any game mode.", 50, 0, false, null, 220, false),
         AchievementEntity("hundred_levels", "Century Master", "Complete 100 levels across any game mode.", 100, 0, false, null, 500, false),
         AchievementEntity("perfect_sort", "Perfect Sort", "Earn 3 stars with zero hints and zero boosters.", 5, 0, false, null, 150, false),
+        AchievementEntity("consecutive_5", "Hot Streak", "Win 5 levels in a row without failing.", 5, 0, false, null, 160, false),
         AchievementEntity("daily_streak_7", "Weekly Dedication", "Maintain a 7-day play streak.", 7, 0, false, null, 250, false),
         AchievementEntity("master_solver", "Star Collector", "Earn 150 total stars across levels.", 150, 0, false, null, 300, false),
         AchievementEntity("no_hint_challenge", "Pure Logic", "Solve 10 levels (Level 10+) without using hints.", 10, 0, false, null, 200, false),

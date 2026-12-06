@@ -55,6 +55,7 @@ sealed class Screen(val route: String) {
         fun createRoute(themeId: String) = "theme_preview/$themeId"
     }
     data object CustomThemeManagement : Screen("custom_theme_management")
+    data object AvatarCustomization : Screen("avatar_customization")
 
     // E. Economy
     data object CoinWallet : Screen("coin_wallet")

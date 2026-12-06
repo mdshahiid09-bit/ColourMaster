@@ -12,11 +12,27 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Animation
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Brush
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.CardGiftcard
+import androidx.compose.material.icons.rounded.ColorLens
+import androidx.compose.material.icons.rounded.EmojiEvents
+import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.Gradient
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Help
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
+import androidx.compose.material.icons.rounded.Leaderboard
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.MonetizationOn
 import androidx.compose.material.icons.rounded.PrivacyTip
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.SportsEsports
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Vibration
@@ -43,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
@@ -53,46 +70,102 @@ import com.colourmaster.shahid.free.core.designsystem.components.CmGlassCard
 import com.colourmaster.shahid.free.core.designsystem.components.CmPrimaryButton
 import com.colourmaster.shahid.free.core.designsystem.components.CmScreenBackground
 import com.colourmaster.shahid.free.core.designsystem.components.CmSecondaryButton
+import com.colourmaster.shahid.free.core.designsystem.components.CmSectionHeader
 import com.colourmaster.shahid.free.core.designsystem.components.CmTopBar
 import com.colourmaster.shahid.free.core.di.AppContainer
 import com.colourmaster.shahid.free.core.storage.datastore.AppSettings
-import com.colourmaster.shahid.free.game.models.GameMode
 import kotlinx.coroutines.launch
+
+private data class HubItem(
+    val title: String,
+    val subtitle: String,
+    val icon: ImageVector,
+    val onClick: () -> Unit
+)
 
 @Composable
 fun GeneralSettingsScreen(
     container: AppContainer,
     onBack: () -> Unit,
+    // A. Game & Levels
+    onOpenModes: () -> Unit,
+    onOpenLevelMap: () -> Unit,
+    onOpenDailyPuzzle: () -> Unit,
+    onOpenProgression: () -> Unit,
+    onOpenHistory: () -> Unit,
+    // B. Rewards & Economy
+    onOpenRewards: () -> Unit,
+    onOpenShop: () -> Unit,
+    onOpenWallet: () -> Unit,
+    // C. Personalization
+    onOpenAppearance: () -> Unit,
+    onOpenColorCustom: () -> Unit,
+    onOpenTubeCustom: () -> Unit,
+    onOpenBgCustom: () -> Unit,
+    onOpenAvatar: () -> Unit,
+    // D. Performance & Records
+    onOpenAchievements: () -> Unit,
+    onOpenStats: () -> Unit,
+    onOpenStreaks: () -> Unit,
+    onOpenLeaderboard: () -> Unit,
+    // E. General Settings
     onOpenAudio: () -> Unit,
     onOpenHaptics: () -> Unit,
     onOpenGameplay: () -> Unit,
-    onOpenLanguage: () -> Unit,
+    onOpenAnimations: () -> Unit,
     onOpenAccessibility: () -> Unit,
+    onOpenLanguage: () -> Unit,
     onOpenData: () -> Unit,
     onOpenPrivacy: () -> Unit,
     onOpenHelp: () -> Unit,
-    onOpenAbout: () -> Unit,
-    onOpenAppearance: () -> Unit
+    onOpenAbout: () -> Unit
 ) {
     val tokens = LocalThemeTokens.current
     val settings by container.settingsDataStore.settingsFlow.collectAsState(initial = AppSettings())
     val scope = rememberCoroutineScope()
 
-    val subScreens = listOf(
-        Triple("Appearance & Theme Studio", "Themes, skins, colours & animations", Icons.Rounded.Settings to onOpenAppearance),
-        Triple("Audio Settings", "Music & sound effect volumes", Icons.Rounded.VolumeUp to onOpenAudio),
-        Triple("Haptic Settings", "Vibration intensity & patterns", Icons.Rounded.Vibration to onOpenHaptics),
-        Triple("Gameplay Settings", "Tap, drag, left-handed & HUD", Icons.Rounded.SportsEsports to onOpenGameplay),
-        Triple("Language Settings", "App display language", Icons.Rounded.Language to onOpenLanguage),
-        Triple("Accessibility Settings", "High contrast, larger text & colour-blind palettes", Icons.Rounded.AccessibilityNew to onOpenAccessibility),
-        Triple("Data & Progress Management", "Export, import & reset data", Icons.Rounded.Storage to onOpenData),
-        Triple("Privacy Policy", "Offline data handling policy", Icons.Rounded.PrivacyTip to onOpenPrivacy),
-        Triple("Help & Support", "Rules, troubleshooting & FAQ", Icons.Rounded.Help to onOpenHelp),
-        Triple("About Colour Master", "Version, package ID & architecture", Icons.Rounded.Info to onOpenAbout)
+    val categories = listOf(
+        "A. Game & Levels" to listOf(
+            HubItem("Game Modes", "Classic, Mystery, Challenge, Time Attack & Daily", Icons.Rounded.SportsEsports, onOpenModes),
+            HubItem("Level Map", "Browse 1000+ validated puzzle levels", Icons.Rounded.GridView, onOpenLevelMap),
+            HubItem("Daily Puzzle", "Today's deterministic date-seeded challenge", Icons.Rounded.CalendarToday, onOpenDailyPuzzle),
+            HubItem("Progression", "Tier progress from Beginner to Master", Icons.Rounded.AutoAwesome, onOpenProgression),
+            HubItem("History", "Recent completed and failed runs", Icons.Rounded.History, onOpenHistory)
+        ),
+        "B. Rewards & Economy" to listOf(
+            HubItem("Reward Center", "Daily login, weekly & milestone rewards", Icons.Rounded.CardGiftcard, onOpenRewards),
+            HubItem("Shop & Boosters", "Buy boosters, themes & skins with coins", Icons.Rounded.ShoppingBag, onOpenShop),
+            HubItem("Coins & Wallet", "Balance & full transaction history", Icons.Rounded.MonetizationOn, onOpenWallet)
+        ),
+        "C. Personalization" to listOf(
+            HubItem("Theme Studio", "12 themes, custom studio & JSON import/export", Icons.Rounded.Brush, onOpenAppearance),
+            HubItem("Ball Colour Customization", "Edit individual ball colours & palettes", Icons.Rounded.ColorLens, onOpenColorCustom),
+            HubItem("Tube Customization", "Choose from 6 glass tube designs", Icons.Rounded.Science, onOpenTubeCustom),
+            HubItem("Background Customization", "Customize board gradient backgrounds", Icons.Rounded.Gradient, onOpenBgCustom),
+            HubItem("Avatar & Profile", "Customize your player name & emblem", Icons.Rounded.Face, onOpenAvatar)
+        ),
+        "D. Performance & Records" to listOf(
+            HubItem("Achievements", "Track & claim milestone rewards", Icons.Rounded.EmojiEvents, onOpenAchievements),
+            HubItem("Statistics", "Moves, playtime, coins, hints & win streaks", Icons.Rounded.BarChart, onOpenStats),
+            HubItem("Streaks", "Consecutive daily activity & streak history", Icons.Rounded.LocalFireDepartment, onOpenStreaks),
+            HubItem("Local Records", "Offline personal bests on this device", Icons.Rounded.Leaderboard, onOpenLeaderboard)
+        ),
+        "E. General Settings" to listOf(
+            HubItem("Sound & Music", "Effects, ambient music & volume sliders", Icons.Rounded.VolumeUp, onOpenAudio),
+            HubItem("Haptic Settings", "Vibration intensity & distinct pulses", Icons.Rounded.Vibration, onOpenHaptics),
+            HubItem("Gameplay Controls", "Tap, drag, left-handed & HUD options", Icons.Rounded.SportsEsports, onOpenGameplay),
+            HubItem("Animation Settings", "Speed, intensity & ambient FX", Icons.Rounded.Animation, onOpenAnimations),
+            HubItem("Accessibility & Reduced Motion", "High contrast, larger text & colour-blind mode", Icons.Rounded.AccessibilityNew, onOpenAccessibility),
+            HubItem("Language", "App display language", Icons.Rounded.Language, onOpenLanguage),
+            HubItem("Data & Reset Game Data", "Export, import & reset progress", Icons.Rounded.Storage, onOpenData),
+            HubItem("Privacy Policy", "Offline-first data guarantee", Icons.Rounded.PrivacyTip, onOpenPrivacy),
+            HubItem("Help & Support", "Rules, FAQ & interactive tutorial", Icons.Rounded.Help, onOpenHelp),
+            HubItem("About Colour Master", "Version, package ID & architecture", Icons.Rounded.Info, onOpenAbout)
+        )
     )
 
     Scaffold(
-        topBar = { CmTopBar(title = "Settings", onBack = onBack) },
+        topBar = { CmTopBar(title = "Settings & Game Hub", onBack = onBack) },
         containerColor = Color.Transparent
     ) { padding ->
         CmScreenBackground(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -101,25 +174,28 @@ fun GeneralSettingsScreen(
                     .fillMaxSize()
                     .verticalScroll(rememberScrollState())
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 CmGlassCard {
                     ToggleRow("Confirm Restart", "Ask before resetting a level", settings.confirmRestart) { v ->
                         scope.launch { container.settingsDataStore.updateSettings { it.copy(confirmRestart = v) } }
                     }
-                    Spacer(Modifier.height(6.dp))
+                    Spacer(Modifier.height(4.dp))
                     ToggleRow("Confirm Exit", "Ask before leaving an active level", settings.confirmExit) { v ->
                         scope.launch { container.settingsDataStore.updateSettings { it.copy(confirmExit = v) } }
                     }
                 }
 
-                subScreens.forEach { (title, sub, pair) ->
-                    CmGlassCard(onClick = pair.second) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Icon(pair.first, contentDescription = null, tint = Color(tokens.primaryColor))
-                            Column {
-                                Text(title, style = MaterialTheme.typography.titleMedium, color = Color(tokens.textColor))
-                                Text(sub, style = MaterialTheme.typography.bodyMedium, color = Color(tokens.textColor).copy(alpha = 0.72f))
+                categories.forEach { (categoryTitle, items) ->
+                    CmSectionHeader(title = categoryTitle)
+                    items.forEach { item ->
+                        CmGlassCard(onClick = item.onClick) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Icon(item.icon, contentDescription = null, tint = Color(tokens.primaryColor))
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.title, style = MaterialTheme.typography.titleMedium, color = Color(tokens.textColor))
+                                    Text(item.subtitle, style = MaterialTheme.typography.bodyMedium, color = Color(tokens.textColor).copy(alpha = 0.72f))
+                                }
                             }
                         }
                     }

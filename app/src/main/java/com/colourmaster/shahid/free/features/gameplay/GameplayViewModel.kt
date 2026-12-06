@@ -304,6 +304,7 @@ class GameplayViewModel(
                 return@launch
             }
 
+            container.gameRepository.recordBoosterUsage(type)
             container.soundManager.playBooster()
             container.hapticManager.vibrateSuccess()
 

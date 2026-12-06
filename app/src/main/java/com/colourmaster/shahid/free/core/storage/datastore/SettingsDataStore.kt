@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.colourmaster.shahid.free.features.customization.BallSkin
@@ -22,6 +23,9 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 @Serializable
 data class AppSettings(
+    // Player Profile
+    val playerName: String = "Player",
+    val playerAvatarIndex: Int = 0,
     // Onboarding
     val onboardingCompleted: Boolean = false,
     // General
@@ -67,6 +71,8 @@ data class AppSettings(
 class SettingsDataStore(private val context: Context) {
 
     private object Keys {
+        val PLAYER_NAME = stringPreferencesKey("player_name")
+        val PLAYER_AVATAR_INDEX = intPreferencesKey("player_avatar_index")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
         val SELECTED_THEME_ID = stringPreferencesKey("selected_theme_id")
@@ -109,6 +115,8 @@ class SettingsDataStore(private val context: Context) {
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
         AppSettings(
+            playerName = prefs[Keys.PLAYER_NAME] ?: "Player",
+            playerAvatarIndex = prefs[Keys.PLAYER_AVATAR_INDEX] ?: 0,
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             languageCode = prefs[Keys.LANGUAGE_CODE] ?: "en",
             selectedThemeId = prefs[Keys.SELECTED_THEME_ID] ?: "classic",
@@ -159,6 +167,8 @@ class SettingsDataStore(private val context: Context) {
 
     suspend fun saveFullSettings(s: AppSettings) {
         context.dataStore.edit { prefs ->
+            prefs[Keys.PLAYER_NAME] = s.playerName.ifBlank { "Player" }.take(24)
+            prefs[Keys.PLAYER_AVATAR_INDEX] = s.playerAvatarIndex.coerceIn(0, 7)
             prefs[Keys.ONBOARDING_COMPLETED] = s.onboardingCompleted
             prefs[Keys.LANGUAGE_CODE] = s.languageCode
             prefs[Keys.SELECTED_THEME_ID] = s.selectedThemeId

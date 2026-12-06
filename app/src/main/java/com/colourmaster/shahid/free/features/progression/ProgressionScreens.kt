@@ -370,7 +370,12 @@ fun PlayerStatisticsScreen(
                         "Current Daily Streak" to "${s.dailyStreak} days",
                         "Longest Streak" to "${s.longestStreak} days",
                         "Perfect Completions" to "${s.perfectCompletions}",
-                        "Boosters Used" to "${s.boostersUsedTotal}"
+                        "Boosters Used" to "${s.boostersUsedTotal}",
+                        "Hints Used" to "${s.hintsUsedTotal}",
+                        "Undos Used" to "${s.undoUsedTotal}",
+                        "Consecutive Wins" to "${s.consecutiveWins}",
+                        "Total Coins Earned" to "${s.totalCoinsEarned}",
+                        "Total Coins Spent" to "${s.totalCoinsSpent}"
                     )
                     CmGlassCard {
                         rows.forEach { (label, value) ->
