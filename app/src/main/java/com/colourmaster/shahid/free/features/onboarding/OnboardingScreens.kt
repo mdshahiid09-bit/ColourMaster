@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,18 +73,23 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun SplashScreen(
-    onboardingCompleted: Boolean,
+    settingsDataStore: SettingsDataStore,
     onFinished: (Boolean) -> Unit
 ) {
     val tokens = LocalThemeTokens.current
     val scale = remember { Animatable(0.75f) }
     val alpha = remember { Animatable(0f) }
+    var hasNavigated by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        scale.animateTo(1f, tween(550))
-        alpha.animateTo(1f, tween(450))
-        delay(800)
-        onFinished(onboardingCompleted)
+        scale.animateTo(1f, tween(450))
+        alpha.animateTo(1f, tween(350))
+        delay(650)
+        if (!hasNavigated) {
+            hasNavigated = true
+            val completed = settingsDataStore.readHasCompletedOnboarding()
+            onFinished(completed)
+        }
     }
 
     CmScreenBackground(modifier = Modifier.fillMaxSize()) {
@@ -143,7 +149,8 @@ fun OnboardingScreen(
 ) {
     val tokens = LocalThemeTokens.current
     val scope = rememberCoroutineScope()
-    var page by remember { mutableIntStateOf(0) }
+    var page by rememberSaveable { mutableIntStateOf(0) }
+    var isCompleting by remember { mutableStateOf(false) }
 
     val pages = listOf(
         Triple(
@@ -176,12 +183,17 @@ fun OnboardingScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.End
             ) {
-                TextButton(onClick = {
-                    scope.launch {
-                        settingsDataStore.updateSettings { it.copy(onboardingCompleted = true) }
-                        onSkipToHome()
+                TextButton(
+                    enabled = !isCompleting,
+                    onClick = {
+                        if (isCompleting) return@TextButton
+                        isCompleting = true
+                        scope.launch {
+                            settingsDataStore.markOnboardingCompleted()
+                            onSkipToHome()
+                        }
                     }
-                }) {
+                ) {
                     Text("Skip", color = Color(tokens.textColor).copy(alpha = 0.75f))
                 }
             }
@@ -252,11 +264,27 @@ fun OnboardingScreen(
                     )
                 } else {
                     CmPrimaryButton(
-                        text = "Try Interactive Tutorial",
+                        text = "Get Started",
                         icon = Icons.Rounded.PlayArrow,
+                        enabled = !isCompleting,
                         onClick = {
+                            if (isCompleting) return@CmPrimaryButton
+                            isCompleting = true
                             scope.launch {
-                                settingsDataStore.updateSettings { it.copy(onboardingCompleted = true) }
+                                settingsDataStore.markOnboardingCompleted()
+                                onSkipToHome()
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    CmSecondaryButton(
+                        text = "Try Interactive Tutorial",
+                        enabled = !isCompleting,
+                        onClick = {
+                            if (isCompleting) return@CmSecondaryButton
+                            isCompleting = true
+                            scope.launch {
+                                settingsDataStore.markOnboardingCompleted()
                                 onContinueToTutorial()
                             }
                         },

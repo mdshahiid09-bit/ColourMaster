@@ -414,6 +414,7 @@ fun DataManagementScreen(container: AppContainer, onBack: () -> Unit) {
                 CmSecondaryButton("Import Settings JSON", onClick = { showImportDialog = true }, modifier = Modifier.fillMaxWidth())
                 CmSecondaryButton("Reset Settings", onClick = { confirmAction = "reset_settings" }, modifier = Modifier.fillMaxWidth())
                 CmSecondaryButton("Clear Custom Themes", onClick = { confirmAction = "clear_themes" }, modifier = Modifier.fillMaxWidth())
+                CmSecondaryButton("Show Onboarding Again", onClick = { confirmAction = "show_onboarding" }, modifier = Modifier.fillMaxWidth())
                 CmSecondaryButton("Reset All Game Progress", onClick = { confirmAction = "reset_progress" }, modifier = Modifier.fillMaxWidth())
             }
         }
@@ -442,6 +443,19 @@ fun DataManagementScreen(container: AppContainer, onBack: () -> Unit) {
                 scope.launch {
                     container.themeRepository.clearCustomThemes()
                     snackbar.showSnackbar("Custom themes cleared")
+                }
+            },
+            onDismiss = { confirmAction = null }
+        )
+        "show_onboarding" -> CmConfirmDialog(
+            title = "Show Onboarding Again?",
+            message = "The welcome introduction will be shown on your next app launch. Your levels, coins, and stats will not be deleted.",
+            confirmText = "Reset Onboarding",
+            onConfirm = {
+                confirmAction = null
+                scope.launch {
+                    container.settingsDataStore.resetOnboardingForReplay()
+                    snackbar.showSnackbar("Onboarding will appear on next launch")
                 }
             },
             onDismiss = { confirmAction = null }

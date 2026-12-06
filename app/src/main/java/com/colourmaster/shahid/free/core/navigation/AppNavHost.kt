@@ -89,11 +89,12 @@ fun AppNavHost(
         // A. Startup & Onboarding
         composable(Screen.Splash.route) {
             SplashScreen(
-                onboardingCompleted = settings.onboardingCompleted,
+                settingsDataStore = container.settingsDataStore,
                 onFinished = { completed ->
                     val dest = if (completed) Screen.Home.route else Screen.Onboarding.route
                     navController.navigate(dest) {
-                        popUpTo(Screen.Splash.route) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
                     }
                 }
             )
@@ -103,12 +104,14 @@ fun AppNavHost(
                 settingsDataStore = container.settingsDataStore,
                 onContinueToTutorial = {
                     navController.navigate(Screen.Tutorial.route) {
-                        popUpTo(Screen.Onboarding.route) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
                     }
                 },
                 onSkipToHome = {
                     navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Onboarding.route) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
                     }
                 }
             )
@@ -125,7 +128,8 @@ fun AppNavHost(
                 onBack = { navController.popBackStack() },
                 onFinish = {
                     navController.navigate(Screen.Home.route) {
-                        popUpTo(Screen.Home.route) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
                     }
                 }
             )

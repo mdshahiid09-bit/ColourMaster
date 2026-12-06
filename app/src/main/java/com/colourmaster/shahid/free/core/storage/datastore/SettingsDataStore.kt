@@ -27,7 +27,7 @@ data class AppSettings(
     val playerName: String = "Player",
     val playerAvatarIndex: Int = 0,
     // Onboarding
-    val onboardingCompleted: Boolean = false,
+    val hasCompletedOnboarding: Boolean = false,
     // General
     val languageCode: String = "en",
     val selectedThemeId: String = "classic",
@@ -75,6 +75,7 @@ class SettingsDataStore(private val context: Context) {
         val PLAYER_NAME = stringPreferencesKey("player_name")
         val PLAYER_AVATAR_INDEX = intPreferencesKey("player_avatar_index")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
+        val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val LANGUAGE_CODE = stringPreferencesKey("language_code")
         val SELECTED_THEME_ID = stringPreferencesKey("selected_theme_id")
         val DEFAULT_GAME_MODE = stringPreferencesKey("default_game_mode")
@@ -119,7 +120,7 @@ class SettingsDataStore(private val context: Context) {
         AppSettings(
             playerName = prefs[Keys.PLAYER_NAME] ?: "Player",
             playerAvatarIndex = prefs[Keys.PLAYER_AVATAR_INDEX] ?: 0,
-            onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
+            hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             languageCode = prefs[Keys.LANGUAGE_CODE] ?: "en",
             selectedThemeId = prefs[Keys.SELECTED_THEME_ID] ?: "classic",
             defaultGameMode = prefs[Keys.DEFAULT_GAME_MODE]?.let {
@@ -172,7 +173,8 @@ class SettingsDataStore(private val context: Context) {
         context.dataStore.edit { prefs ->
             prefs[Keys.PLAYER_NAME] = s.playerName.ifBlank { "Player" }.take(24)
             prefs[Keys.PLAYER_AVATAR_INDEX] = s.playerAvatarIndex.coerceIn(0, 7)
-            prefs[Keys.ONBOARDING_COMPLETED] = s.onboardingCompleted
+            prefs[Keys.HAS_COMPLETED_ONBOARDING] = s.hasCompletedOnboarding
+            prefs.remove(Keys.ONBOARDING_COMPLETED)
             prefs[Keys.LANGUAGE_CODE] = s.languageCode
             prefs[Keys.SELECTED_THEME_ID] = s.selectedThemeId
             prefs[Keys.DEFAULT_GAME_MODE] = s.defaultGameMode.name
@@ -209,9 +211,36 @@ class SettingsDataStore(private val context: Context) {
         }
     }
 
+    suspend fun readHasCompletedOnboarding(): Boolean {
+        val prefs = context.dataStore.data.first()
+        val completed = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: prefs[Keys.ONBOARDING_COMPLETED] ?: false
+        // Migrate legacy key cleanly if present
+        if (prefs[Keys.HAS_COMPLETED_ONBOARDING] == null && prefs[Keys.ONBOARDING_COMPLETED] == true) {
+            context.dataStore.edit { mutablePrefs ->
+                mutablePrefs[Keys.HAS_COMPLETED_ONBOARDING] = true
+                mutablePrefs.remove(Keys.ONBOARDING_COMPLETED)
+            }
+        }
+        return completed
+    }
+
+    suspend fun markOnboardingCompleted() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.HAS_COMPLETED_ONBOARDING] = true
+            prefs.remove(Keys.ONBOARDING_COMPLETED)
+        }
+    }
+
+    suspend fun resetOnboardingForReplay() {
+        context.dataStore.edit { prefs ->
+            prefs[Keys.HAS_COMPLETED_ONBOARDING] = false
+            prefs.remove(Keys.ONBOARDING_COMPLETED)
+        }
+    }
+
     suspend fun resetSettings(keepOnboarding: Boolean = true) {
-        val currentOnboarding = if (keepOnboarding) settingsFlow.first().onboardingCompleted else false
-        saveFullSettings(AppSettings(onboardingCompleted = currentOnboarding))
+        val currentOnboarding = if (keepOnboarding) readHasCompletedOnboarding() else false
+        saveFullSettings(AppSettings(hasCompletedOnboarding = currentOnboarding))
     }
 
     suspend fun exportJson(): String {
