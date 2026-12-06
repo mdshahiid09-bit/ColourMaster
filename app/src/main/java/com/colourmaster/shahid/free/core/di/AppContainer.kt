@@ -4,6 +4,7 @@ import android.content.Context
 import com.colourmaster.shahid.free.core.feedback.HapticManager
 import com.colourmaster.shahid.free.core.feedback.SoundManager
 import com.colourmaster.shahid.free.core.storage.datastore.SettingsDataStore
+import com.colourmaster.shahid.free.core.update.AppUpdateManager
 import com.colourmaster.shahid.free.core.storage.db.ColourMasterDatabase
 import com.colourmaster.shahid.free.core.storage.repository.EconomyRepository
 import com.colourmaster.shahid.free.core.storage.repository.GameRepository
@@ -26,6 +27,7 @@ class AppContainer(context: Context) {
 
     val soundManager: SoundManager = SoundManager()
     val hapticManager: HapticManager = HapticManager(context)
+    val updateManager: AppUpdateManager = AppUpdateManager(context)
 
     init {
         appScope.launch {

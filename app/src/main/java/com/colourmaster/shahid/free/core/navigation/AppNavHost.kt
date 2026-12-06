@@ -455,6 +455,7 @@ fun AppNavHost(
         }
         composable(Screen.About.route) {
             AboutScreen(
+                container = container,
                 onBack = { navController.popBackStack() },
                 onOpenPermissions = { navController.navigate(Screen.Permissions.route) }
             )

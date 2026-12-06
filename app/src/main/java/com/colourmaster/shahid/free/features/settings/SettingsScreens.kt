@@ -73,6 +73,8 @@ import com.colourmaster.shahid.free.core.designsystem.components.CmSecondaryButt
 import com.colourmaster.shahid.free.core.designsystem.components.CmSectionHeader
 import com.colourmaster.shahid.free.core.designsystem.components.CmTopBar
 import com.colourmaster.shahid.free.core.di.AppContainer
+import com.colourmaster.shahid.free.core.update.AppUpdateState
+import androidx.compose.runtime.LaunchedEffect
 import com.colourmaster.shahid.free.core.storage.datastore.AppSettings
 import kotlinx.coroutines.launch
 
@@ -556,10 +558,32 @@ fun HelpSupportScreen(onBack: () -> Unit, onOpenTutorial: () -> Unit) {
 }
 
 @Composable
-fun AboutScreen(onBack: () -> Unit, onOpenPermissions: () -> Unit) {
+fun AboutScreen(
+    container: AppContainer,
+    onBack: () -> Unit,
+    onOpenPermissions: () -> Unit
+) {
     val tokens = LocalThemeTokens.current
+    val updateState by container.updateManager.state.collectAsState()
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(updateState) {
+        when (val st = updateState) {
+            is AppUpdateState.UpToDate -> {
+                snackbar.showSnackbar("You are on the latest version (v${BuildConfig.VERSION_NAME}).")
+                container.updateManager.dismissNonForcedState()
+            }
+            is AppUpdateState.Error -> if (st.release == null) {
+                snackbar.showSnackbar(st.message)
+                container.updateManager.dismissNonForcedState()
+            }
+            else -> Unit
+        }
+    }
+
     Scaffold(
         topBar = { CmTopBar(title = "About Colour Master", onBack = onBack) },
+        snackbarHost = { SnackbarHost(snackbar) },
         containerColor = Color.Transparent
     ) { padding ->
         CmScreenBackground(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -576,6 +600,15 @@ fun AboutScreen(onBack: () -> Unit, onOpenPermissions: () -> Unit) {
                         color = Color(tokens.textColor).copy(alpha = 0.85f)
                     )
                 }
+                CmPrimaryButton(
+                    text = if (updateState is AppUpdateState.Checking) "Checking GitHub Releases..." else "Check for Updates",
+                    enabled = updateState !is AppUpdateState.Checking,
+                    onClick = {
+                        container.soundManager.playButton()
+                        container.updateManager.checkForUpdates(manual = true)
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 CmSecondaryButton("View Permissions Explanation", onClick = onOpenPermissions, modifier = Modifier.fillMaxWidth())
             }
         }
