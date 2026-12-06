@@ -167,8 +167,14 @@ fun DailyRewardsScreen(
                                 )
                                 snackbar.showSnackbar(
                                     res.fold(
-                                        onSuccess = { "Claimed +${rewards[streakDay]} coins!" },
-                                        onFailure = { it.message ?: "Already claimed" }
+                                        onSuccess = {
+                                            container.soundManager.playReward()
+                                            "Claimed +${rewards[streakDay]} coins!"
+                                        },
+                                        onFailure = {
+                                            container.soundManager.playInvalid()
+                                            it.message ?: "Already claimed"
+                                        }
                                     )
                                 )
                             }
@@ -254,7 +260,18 @@ fun WeeklyRewardsScreen(
                                 onClick = {
                                     scope.launch {
                                         val res = container.economyRepository.claimRewardOnce(key, "Weekly Reward: $title", coins)
-                                        snackbar.showSnackbar(res.fold({ "Claimed +$coins coins!" }, { it.message ?: "Error" }))
+                                        snackbar.showSnackbar(
+                                            res.fold(
+                                                onSuccess = {
+                                                    container.soundManager.playReward()
+                                                    "Claimed +$coins coins!"
+                                                },
+                                                onFailure = {
+                                                    container.soundManager.playInvalid()
+                                                    it.message ?: "Error"
+                                                }
+                                            )
+                                        )
                                     }
                                 }
                             )
@@ -319,7 +336,18 @@ fun AchievementCenterScreen(
                                         onClick = {
                                             scope.launch {
                                                 val res = container.economyRepository.claimAchievementReward(ach.achievementId)
-                                                snackbar.showSnackbar(res.fold({ "Claimed +${ach.rewardCoins} coins!" }, { it.message ?: "Error" }))
+                                                snackbar.showSnackbar(
+                                                    res.fold(
+                                                        onSuccess = {
+                                                            container.soundManager.playReward()
+                                                            "Claimed +${ach.rewardCoins} coins!"
+                                                        },
+                                                        onFailure = {
+                                                            container.soundManager.playInvalid()
+                                                            it.message ?: "Error"
+                                                        }
+                                                    )
+                                                )
                                             }
                                         }
                                     )

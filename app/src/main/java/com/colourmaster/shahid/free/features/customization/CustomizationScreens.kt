@@ -464,6 +464,7 @@ fun BallCustomizationScreen(container: AppContainer, onBack: () -> Unit) {
                                 Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = Color(0xFF06D6A0))
                             } else if (isUnlocked) {
                                 CmSecondaryButton("Select", onClick = {
+                                    container.soundManager.playButton()
                                     scope.launch {
                                         container.settingsDataStore.updateSettings { it.copy(selectedBallSkin = skin) }
                                     }
@@ -474,10 +475,14 @@ fun BallCustomizationScreen(container: AppContainer, onBack: () -> Unit) {
                                         val res = container.economyRepository.unlockShopItem(key, "${skin.displayName} Ball Skin", skin.unlockCoins)
                                         res.fold(
                                             onSuccess = {
+                                                container.soundManager.playUnlock()
                                                 container.settingsDataStore.updateSettings { it.copy(selectedBallSkin = skin) }
                                                 snackbar.showSnackbar("Unlocked ${skin.displayName}!")
                                             },
-                                            onFailure = { snackbar.showSnackbar(it.message ?: "Not enough coins") }
+                                            onFailure = {
+                                                container.soundManager.playInvalid()
+                                                snackbar.showSnackbar(it.message ?: "Not enough coins")
+                                            }
                                         )
                                     }
                                 })
@@ -538,6 +543,7 @@ fun TubeCustomizationScreen(container: AppContainer, onBack: () -> Unit) {
                                 Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = Color(0xFF06D6A0))
                             } else if (isUnlocked) {
                                 CmSecondaryButton("Select", onClick = {
+                                    container.soundManager.playButton()
                                     scope.launch {
                                         container.settingsDataStore.updateSettings { it.copy(selectedTubeSkin = skin) }
                                     }
@@ -548,10 +554,14 @@ fun TubeCustomizationScreen(container: AppContainer, onBack: () -> Unit) {
                                         val res = container.economyRepository.unlockShopItem(key, "${skin.displayName} Tube Skin", skin.unlockCoins)
                                         res.fold(
                                             onSuccess = {
+                                                container.soundManager.playUnlock()
                                                 container.settingsDataStore.updateSettings { it.copy(selectedTubeSkin = skin) }
                                                 snackbar.showSnackbar("Unlocked ${skin.displayName}!")
                                             },
-                                            onFailure = { snackbar.showSnackbar(it.message ?: "Not enough coins") }
+                                            onFailure = {
+                                                container.soundManager.playInvalid()
+                                                snackbar.showSnackbar(it.message ?: "Not enough coins")
+                                            }
                                         )
                                     }
                                 })

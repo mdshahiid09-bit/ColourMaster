@@ -33,6 +33,7 @@ private data class ConfettiParticle(
 @Composable
 fun VictoryConfettiOverlay(
     trigger: Boolean,
+    onConfettiBurst: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalThemeTokens.current
@@ -60,6 +61,7 @@ fun VictoryConfettiOverlay(
     }
 
     LaunchedEffect(trigger) {
+        onConfettiBurst()
         progress.snapTo(0f)
         progress.animateTo(1f, animationSpec = tween(durationMillis = 2200, easing = LinearEasing))
     }

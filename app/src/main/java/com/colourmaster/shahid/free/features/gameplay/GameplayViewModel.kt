@@ -180,10 +180,13 @@ class GameplayViewModel(
                     } else if (next.status == GameStatus.FAILED_MOVES) {
                         handleLoss(next)
                     } else {
-                        if (BallSortEngine.isTubeComplete(next.tubes, toIndex)) {
-                            container.soundManager.playTubeComplete()
-                        } else {
-                            container.soundManager.playMove()
+                        container.soundManager.playMove()
+                        if (settings.value.reducedMotion) {
+                            if (BallSortEngine.isTubeComplete(next.tubes, toIndex)) {
+                                container.soundManager.playTubeComplete()
+                            } else {
+                                container.soundManager.playDrop()
+                            }
                         }
                         container.hapticManager.vibrateSuccess()
                         container.gameRepository.saveActiveGame(next)
@@ -216,6 +219,7 @@ class GameplayViewModel(
         container.hapticManager.vibrateSuccess()
         val coins = container.gameRepository.recordLevelWin(wonState)
         if (coins > 0) {
+            delay(320L)
             container.soundManager.playCoin()
         }
         _uiState.value = _uiState.value.copy(coinsEarnedOnWin = coins)
@@ -277,6 +281,7 @@ class GameplayViewModel(
                 BallSortEngine.createInitialState(cfg)
             }
             _uiState.value = GameplayUiState(isLoading = false, gameState = nextState)
+            container.soundManager.playLevelStart()
             container.gameRepository.saveActiveGame(nextState)
         }
     }

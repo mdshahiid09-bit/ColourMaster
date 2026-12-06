@@ -62,6 +62,7 @@ fun GameBoard(
     invalidShakeCounter: Int,
     onTubeTap: (Int) -> Unit,
     onDragMove: (fromIndex: Int, toIndex: Int) -> Unit,
+    onBallLanded: (isTubeComplete: Boolean) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalThemeTokens.current
@@ -132,6 +133,7 @@ fun GameBoard(
                 landedPulseCounter++
 
                 val isCompleted = BallSortEngine.isTubeComplete(gameState.tubes, move.toTubeIndex)
+                onBallLanded(isCompleted)
                 val ballColor = Color(tokens.ballColors[move.movedColorId.mod(tokens.ballColors.size)])
                 burstCounter++
                 activeBurst = BurstRequest(

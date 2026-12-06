@@ -129,6 +129,7 @@ fun LevelMapScreen(
                 subtitle = "${selectedTier.displayName} ($startId–$endId) • Unlocked: $highestUnlocked",
                 onBack = {
                     container.hapticManager.vibrateLight()
+                    container.soundManager.playButton()
                     onBack()
                 },
                 coins = stats?.coins
@@ -150,6 +151,7 @@ fun LevelMapScreen(
                             selected = idx == selectedTierIndex,
                             onClick = {
                                 container.hapticManager.vibrateLight()
+                                container.soundManager.playTab()
                                 selectedTierIndex = idx
                             },
                             label = { Text(tier.displayName) }
@@ -202,6 +204,7 @@ fun LevelMapScreen(
                                 ) {
                                     if (isUnlocked) {
                                         container.hapticManager.vibrateLight()
+                                        container.soundManager.playButton()
                                         onSelectLevel(mode, id)
                                     }
                                 }
@@ -632,7 +635,7 @@ fun LevelDetailsScreen(
                             if (isUnlocked && !isStarting) {
                                 isStarting = true
                                 container.hapticManager.vibrateLight()
-                                container.soundManager.playButton()
+                                container.soundManager.playLevelStart()
                                 onPlay(mode, levelId)
                             }
                         }
@@ -668,6 +671,7 @@ fun LevelDetailsScreen(
                     text = "Back to Map",
                     onClick = {
                         container.hapticManager.vibrateLight()
+                        container.soundManager.playButton()
                         onBack()
                     },
                     modifier = Modifier.fillMaxWidth()

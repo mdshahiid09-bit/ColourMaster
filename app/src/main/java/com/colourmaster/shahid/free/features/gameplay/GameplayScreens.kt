@@ -195,7 +195,7 @@ fun GameplayScreen(
                                             color = Color(tokens.surfaceColor),
                                             modifier = Modifier.size(38.dp)
                                         ) {
-                                            IconButton(onClick = { vm.pauseGame() }) {
+                                            IconButton(onClick = { container.soundManager.playButton(); vm.pauseGame() }) {
                                                 Icon(Icons.Rounded.Pause, contentDescription = "Pause", tint = Color(tokens.textColor), modifier = Modifier.size(20.dp))
                                             }
                                         }
@@ -221,13 +221,14 @@ fun GameplayScreen(
                                     }
 
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        CmCoinBadge(coins = animatedCoins, onClick = onOpenShop)
+                                        CmCoinBadge(coins = animatedCoins, onClick = { container.soundManager.playButton(); onOpenShop() })
                                         Surface(
                                             shape = CircleShape,
                                             color = Color(tokens.surfaceColor),
                                             modifier = Modifier.size(38.dp)
                                         ) {
                                             IconButton(onClick = {
+                                                container.soundManager.playButton()
                                                 if (settings.confirmRestart) showRestartDialog = true else vm.restartLevel()
                                             }) {
                                                 Icon(Icons.Rounded.Refresh, contentDescription = "Restart", tint = Color(tokens.textColor), modifier = Modifier.size(20.dp))
@@ -262,6 +263,13 @@ fun GameplayScreen(
                                 invalidShakeCounter = uiState.invalidShakeCounter,
                                 onTubeTap = vm::onTubeTap,
                                 onDragMove = vm::onDragMove,
+                                onBallLanded = { isTubeComplete ->
+                                    if (isTubeComplete) {
+                                        container.soundManager.playTubeComplete()
+                                    } else {
+                                        container.soundManager.playDrop()
+                                    }
+                                },
                                 modifier = Modifier.weight(1f)
                             )
 
@@ -292,7 +300,7 @@ fun GameplayScreen(
                         }
 
                         // Confetti Overlay
-                        VictoryConfettiOverlay(trigger = gs.status == GameStatus.WON)
+                        VictoryConfettiOverlay(trigger = gs.status == GameStatus.WON, onConfettiBurst = { container.soundManager.playConfetti() })
 
                         // Pause Overlay
                         AnimatedVisibility(
@@ -300,12 +308,14 @@ fun GameplayScreen(
                             enter = fadeIn() + scaleIn(initialScale = 0.92f)
                         ) {
                             PauseOverlay(
-                                onResume = vm::resumeGame,
+                                onResume = { container.soundManager.playButton(); vm.resumeGame() },
                                 onRestart = {
+                                    container.soundManager.playButton()
                                     if (settings.confirmRestart) showRestartDialog = true else vm.restartLevel()
                                 },
-                                onSettings = onOpenSettings,
+                                onSettings = { container.soundManager.playButton(); onOpenSettings() },
                                 onExit = {
+                                    container.soundManager.playButton()
                                     if (settings.confirmExit) showExitDialog = true else onExitToHome()
                                 }
                             )
@@ -320,6 +330,8 @@ fun GameplayScreen(
                                 state = gs,
                                 coinsEarned = uiState.coinsEarnedOnWin,
                                 onHapticTap = { container.hapticManager.vibrateLight() },
+                                onStarRevealed = { starNum -> container.soundManager.playStar(starNum) },
+                                onButtonSound = { container.soundManager.playButton() },
                                 onNextLevel = vm::loadNextLevel,
                                 onReplay = vm::restartLevel,
                                 onHome = onExitToHome
@@ -333,8 +345,8 @@ fun GameplayScreen(
                         ) {
                             LevelFailedOverlay(
                                 state = gs,
-                                onRetry = vm::restartLevel,
-                                onHome = onExitToHome
+                                onRetry = { container.soundManager.playButton(); vm.restartLevel() },
+                                onHome = { container.soundManager.playButton(); onExitToHome() }
                             )
                         }
                     }
@@ -519,6 +531,8 @@ fun LevelCompletedOverlay(
     state: GameState,
     coinsEarned: Int,
     onHapticTap: () -> Unit,
+    onStarRevealed: (Int) -> Unit = {},
+    onButtonSound: () -> Unit = {},
     onNextLevel: () -> Unit,
     onReplay: () -> Unit,
     onHome: () -> Unit
@@ -559,11 +573,12 @@ fun LevelCompletedOverlay(
             // Stage 3: Title reveal
             titleAlpha.animateTo(1f, tween(200, easing = CmMotionSpecs.SmoothEase))
 
-            // Stage 4: Sequential 3-Star reveal + golden sparkle
+            // Stage 4: Sequential 3-Star reveal + golden sparkle + star chime
             starScales.forEachIndexed { idx, anim ->
                 delay(95L)
                 if (idx < state.starsEarned) {
                     starSparkles[idx].value = true
+                    onStarRevealed(idx + 1)
                 }
                 anim.animateTo(1f, spring(dampingRatio = 0.62f, stiffness = 380f))
             }
@@ -780,6 +795,7 @@ fun LevelCompletedOverlay(
                                     ) {
                                         actionTaken = true
                                         onHapticTap()
+                                        onButtonSound()
                                         onNextLevel()
                                     }
                                     .padding(vertical = 14.dp),
@@ -836,6 +852,7 @@ fun LevelCompletedOverlay(
                                 onClick = {
                                     actionTaken = true
                                     onHapticTap()
+                                    onButtonSound()
                                     onReplay()
                                 },
                                 modifier = Modifier.weight(1f)
@@ -848,6 +865,7 @@ fun LevelCompletedOverlay(
                                 onClick = {
                                     actionTaken = true
                                     onHapticTap()
+                                    onButtonSound()
                                     onHome()
                                 },
                                 modifier = Modifier.weight(1f)

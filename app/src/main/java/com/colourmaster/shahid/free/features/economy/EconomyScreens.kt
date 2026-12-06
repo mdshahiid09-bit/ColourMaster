@@ -192,13 +192,35 @@ fun BoosterShopScreen(
                             CmPrimaryButton("Buy 1 (${booster.coinCost})", onClick = {
                                 scope.launch {
                                     val res = container.economyRepository.purchaseBooster(booster, 1)
-                                    snackbar.showSnackbar(res.fold({ "Purchased 1x ${booster.shortLabel}!" }, { it.message ?: "Insufficient coins" }))
+                                    snackbar.showSnackbar(
+                                        res.fold(
+                                            onSuccess = {
+                                                container.soundManager.playPurchase()
+                                                "Purchased 1x ${booster.shortLabel}!"
+                                            },
+                                            onFailure = {
+                                                container.soundManager.playInvalid()
+                                                it.message ?: "Insufficient coins"
+                                            }
+                                        )
+                                    )
                                 }
                             }, modifier = Modifier.weight(1f))
                             CmSecondaryButton("Buy 3 (${booster.coinCost * 3})", onClick = {
                                 scope.launch {
                                     val res = container.economyRepository.purchaseBooster(booster, 3)
-                                    snackbar.showSnackbar(res.fold({ "Purchased 3x ${booster.shortLabel}!" }, { it.message ?: "Insufficient coins" }))
+                                    snackbar.showSnackbar(
+                                        res.fold(
+                                            onSuccess = {
+                                                container.soundManager.playPurchase()
+                                                "Purchased 3x ${booster.shortLabel}!"
+                                            },
+                                            onFailure = {
+                                                container.soundManager.playInvalid()
+                                                it.message ?: "Insufficient coins"
+                                            }
+                                        )
+                                    )
                                 }
                             }, modifier = Modifier.weight(1f))
                         }
@@ -251,6 +273,7 @@ fun ThemeShopScreen(
                             if (owned) {
                                 CmSecondaryButton("Apply", onClick = {
                                     scope.launch {
+                                        container.soundManager.playButton()
                                         container.settingsDataStore.updateSettings { it.copy(selectedThemeId = theme.id) }
                                         snackbar.showSnackbar("Applied ${theme.name}!")
                                     }
@@ -259,7 +282,18 @@ fun ThemeShopScreen(
                                 CmPrimaryButton("Unlock", onClick = {
                                     scope.launch {
                                         val res = container.economyRepository.unlockShopItem(key, theme.name, theme.unlockCoins)
-                                        snackbar.showSnackbar(res.fold({ "Unlocked ${theme.name}!" }, { it.message ?: "Not enough coins" }))
+                                        snackbar.showSnackbar(
+                                            res.fold(
+                                                onSuccess = {
+                                                    container.soundManager.playUnlock()
+                                                    "Unlocked ${theme.name}!"
+                                                },
+                                                onFailure = {
+                                                    container.soundManager.playInvalid()
+                                                    it.message ?: "Not enough coins"
+                                                }
+                                            )
+                                        )
                                     }
                                 })
                             }

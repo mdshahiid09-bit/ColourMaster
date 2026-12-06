@@ -219,6 +219,7 @@ fun HomeScreen(
                                 size = 46.dp,
                                 onClick = {
                                     container.hapticManager.vibrateLight()
+                                    container.soundManager.playButton()
                                     onOpenAvatar()
                                 }
                             )
@@ -261,6 +262,7 @@ fun HomeScreen(
                                 coins = animatedCoins,
                                 onClick = {
                                     container.hapticManager.vibrateLight()
+                                    container.soundManager.playButton()
                                     onOpenWallet()
                                 }
                             )
@@ -275,6 +277,7 @@ fun HomeScreen(
                                 reducedMotion = settings.reducedMotion,
                                 onClick = {
                                     container.hapticManager.vibrateLight()
+                                    container.soundManager.playButton()
                                     onOpenRewards()
                                 },
                                 modifier = Modifier.padding(start = 4.dp)
@@ -292,6 +295,7 @@ fun HomeScreen(
                             reducedMotion = settings.reducedMotion,
                             onClick = {
                                 container.hapticManager.vibrateLight()
+                                container.soundManager.playButton()
                                 onOpenAchievements()
                             }
                         )
@@ -307,6 +311,7 @@ fun HomeScreen(
                             reducedMotion = settings.reducedMotion,
                             onClick = {
                                 container.hapticManager.vibrateLight()
+                                container.soundManager.playButton()
                                 onOpenSettings()
                             }
                         )
@@ -397,6 +402,7 @@ fun HomeScreen(
                                     indication = null,
                                     onClick = {
                                         container.hapticManager.vibrateLight()
+                                        container.soundManager.playLevelStart()
                                         onOpenContinue()
                                     }
                                 )
@@ -427,6 +433,7 @@ fun HomeScreen(
                         reducedMotion = settings.reducedMotion,
                         onClick = {
                             container.hapticManager.vibrateLight()
+                            container.soundManager.playButton()
                             onOpenRewards()
                         },
                         modifier = Modifier.weight(1f)
@@ -440,6 +447,7 @@ fun HomeScreen(
                         reducedMotion = settings.reducedMotion,
                         onClick = {
                             container.hapticManager.vibrateLight()
+                            container.soundManager.playButton()
                             onOpenDailyChallenge()
                         },
                         modifier = Modifier.weight(1f)
@@ -986,11 +994,13 @@ fun ModeSelectionScreen(
                 title = "Game Modes",
                 onBack = {
                     container.hapticManager.vibrateLight()
+                    container.soundManager.playButton()
                     onBack()
                 },
                 coins = stats?.coins,
                 onCoinsClick = {
                     container.hapticManager.vibrateLight()
+                    container.soundManager.playButton()
                     onOpenWallet()
                 }
             )

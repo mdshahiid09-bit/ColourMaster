@@ -219,6 +219,7 @@ fun AudioSettingsScreen(container: AppContainer, onBack: () -> Unit) {
             Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 CmGlassCard {
                     ToggleRow("Background Music", "Ambient puzzle audio", settings.musicEnabled) { v ->
+                        container.soundManager.playToggle()
                         scope.launch { container.settingsDataStore.updateSettings { it.copy(musicEnabled = v) } }
                     }
                     Text("Music Volume: ${(settings.musicVolume * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = Color(tokens.textColor))
@@ -227,8 +228,11 @@ fun AudioSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                     })
                 }
                 CmGlassCard {
-                    ToggleRow("Sound Effects", "Ball lift, pour, invalid & win tones", settings.soundEffectsEnabled) { v ->
-                        scope.launch { container.settingsDataStore.updateSettings { it.copy(soundEffectsEnabled = v) } }
+                    ToggleRow("Sound Effects", "Confetti, ball drop, star chimes & UI sounds", settings.soundEffectsEnabled) { v ->
+                        scope.launch {
+                            container.settingsDataStore.updateSettings { it.copy(soundEffectsEnabled = v) }
+                            if (v) container.soundManager.playToggle()
+                        }
                     }
                     Text("Effects Volume: ${(settings.effectsVolume * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = Color(tokens.textColor))
                     Slider(value = settings.effectsVolume, onValueChange = { v ->
