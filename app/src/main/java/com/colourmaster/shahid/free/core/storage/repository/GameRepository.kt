@@ -151,7 +151,7 @@ class GameRepository(private val db: ColourMasterDatabase) {
     }
 
     suspend fun recordLevelWin(state: GameState): Int {
-        if (!BallSortEngine.isWin(state.tubes)) return 0
+        if (!BallSortEngine.isSolved(state.tubes)) return 0
         val now = System.currentTimeMillis()
         val today = DateUtils.todayKey(now)
         val yesterday = DateUtils.yesterdayKey(now)
