@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,6 +41,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.colourmaster.shahid.free.core.designsystem.LocalThemeTokens
+import com.colourmaster.shahid.free.game.models.GameMode
+import com.colourmaster.shahid.free.game.ui.AmbientBackgroundLayer
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,7 +95,7 @@ fun CmTopBar(
             actions()
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = Color(tokens.navigationColor).copy(alpha = 0.92f)
+            containerColor = Color(tokens.navigationColor).copy(alpha = 0.85f)
         )
     )
 }
@@ -106,7 +109,8 @@ fun CmCoinBadge(
     Surface(
         shape = RoundedCornerShape(50),
         color = Color(tokens.cardColor),
-        border = BorderStroke(1.dp, Color(tokens.accentColor).copy(alpha = 0.55f)),
+        border = BorderStroke(1.2.dp, Color(tokens.accentColor).copy(alpha = 0.65f)),
+        shadowElevation = 4.dp,
         modifier = Modifier
             .clip(RoundedCornerShape(50))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
@@ -141,22 +145,22 @@ fun CmGlassCard(
 ) {
     val tokens = LocalThemeTokens.current
     val baseCard = Color(tokens.cardColor)
-    val stroke = borderColor ?: Color(tokens.primaryColor).copy(alpha = 0.28f)
+    val stroke = borderColor ?: Color(tokens.primaryColor).copy(alpha = 0.30f)
     Card(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = baseCard.copy(alpha = 0.92f)),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = baseCard.copy(alpha = 0.88f)),
         border = BorderStroke(1.dp, stroke),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
     ) {
         Column(
             modifier = Modifier
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color.White.copy(alpha = if (tokens.isDark) 0.05f else 0.35f),
+                            Color.White.copy(alpha = if (tokens.isDark) 0.08f else 0.45f),
                             Color.Transparent
                         )
                     )
@@ -170,19 +174,11 @@ fun CmGlassCard(
 @Composable
 fun CmScreenBackground(
     modifier: Modifier = Modifier,
+    mode: GameMode? = null,
     content: @Composable () -> Unit
 ) {
-    val tokens = LocalThemeTokens.current
-    Box(
-        modifier = modifier.background(
-            Brush.verticalGradient(
-                listOf(
-                    Color(tokens.backgroundColor),
-                    Color(tokens.surfaceColor)
-                )
-            )
-        )
-    ) {
+    Box(modifier = modifier) {
+        AmbientBackgroundLayer(mode = mode, modifier = Modifier.fillMaxSize())
         content()
     }
 }

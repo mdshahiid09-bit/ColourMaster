@@ -643,6 +643,22 @@ fun AnimationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                         onValueChange = { v -> scope.launch { container.settingsDataStore.updateSettings { it.copy(animationSpeedMultiplier = v) } } },
                         valueRange = 0.5f..2.0f
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Text("Animation Intensity: ${(s.animationIntensity * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, color = Color(tokens.textColor))
+                    Slider(
+                        value = s.animationIntensity,
+                        onValueChange = { v -> scope.launch { container.settingsDataStore.updateSettings { it.copy(animationIntensity = v) } } },
+                        valueRange = 0.3f..1.5f
+                    )
+                }
+                CmGlassCard {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Ambient Background Effects", style = MaterialTheme.typography.titleMedium, color = Color(tokens.textColor))
+                            Text("Animated light orbs & floating particles", style = MaterialTheme.typography.bodyMedium, color = Color(tokens.textColor).copy(alpha = 0.7f))
+                        }
+                        Switch(checked = s.backgroundEffectsEnabled, onCheckedChange = { c -> scope.launch { container.settingsDataStore.updateSettings { it.copy(backgroundEffectsEnabled = c) } } })
+                    }
                 }
                 CmGlassCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

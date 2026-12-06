@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.rotate
 import com.colourmaster.shahid.free.core.designsystem.LocalAppSettings
 import com.colourmaster.shahid.free.core.designsystem.LocalThemeTokens
 import kotlin.math.cos
@@ -24,6 +25,8 @@ private data class ConfettiParticle(
     val vx: Float,
     val vy: Float,
     val size: Float,
+    val spinSpeed: Float,
+    val isCircle: Boolean,
     val color: Color
 )
 
@@ -40,15 +43,17 @@ fun VictoryConfettiOverlay(
     val particles = remember(tokens.winEffectColors) {
         val rng = Random(42)
         val palette = tokens.winEffectColors.map { Color(it) }
-        List(55) { idx ->
+        List(75) { idx ->
             val angle = rng.nextDouble(0.0, Math.PI * 2.0)
-            val speed = rng.nextFloat() * 0.55f + 0.25f
+            val speed = rng.nextFloat() * 0.65f + 0.25f
             ConfettiParticle(
-                startX = 0.5f + (rng.nextFloat() - 0.5f) * 0.25f,
-                startY = 0.35f + (rng.nextFloat() - 0.5f) * 0.1f,
+                startX = 0.5f + (rng.nextFloat() - 0.5f) * 0.35f,
+                startY = 0.30f + (rng.nextFloat() - 0.5f) * 0.14f,
                 vx = (cos(angle) * speed).toFloat(),
-                vy = (sin(angle) * speed - 0.35f).toFloat(),
-                size = rng.nextFloat() * 10f + 7f,
+                vy = (sin(angle) * speed - 0.45f).toFloat(),
+                size = rng.nextFloat() * 11f + 7f,
+                spinSpeed = (rng.nextFloat() - 0.5f) * 540f,
+                isCircle = idx % 3 == 0,
                 color = palette[idx % palette.size]
             )
         }
@@ -56,7 +61,7 @@ fun VictoryConfettiOverlay(
 
     LaunchedEffect(trigger) {
         progress.snapTo(0f)
-        progress.animateTo(1f, animationSpec = tween(durationMillis = 1800, easing = LinearEasing))
+        progress.animateTo(1f, animationSpec = tween(durationMillis = 2200, easing = LinearEasing))
     }
 
     val p = progress.value
@@ -65,15 +70,25 @@ fun VictoryConfettiOverlay(
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        val alpha = (1f - p).coerceIn(0f, 1f)
+        val alpha = (1f - p * 0.85f).coerceIn(0f, 1f)
         for (item in particles) {
             val x = (item.startX + item.vx * p) * w
-            val y = (item.startY + item.vy * p + 0.75f * p * p) * h
-            drawRect(
-                color = item.color.copy(alpha = alpha),
-                topLeft = Offset(x, y),
-                size = Size(item.size, item.size * 0.65f)
-            )
+            val y = (item.startY + item.vy * p + 0.85f * p * p) * h
+            if (item.isCircle) {
+                drawCircle(
+                    color = item.color.copy(alpha = alpha),
+                    radius = item.size * 0.45f,
+                    center = Offset(x, y)
+                )
+            } else {
+                rotate(degrees = item.spinSpeed * p, pivot = Offset(x, y)) {
+                    drawRect(
+                        color = item.color.copy(alpha = alpha),
+                        topLeft = Offset(x - item.size / 2f, y - item.size * 0.32f),
+                        size = Size(item.size, item.size * 0.65f)
+                    )
+                }
+            }
         }
     }
 }

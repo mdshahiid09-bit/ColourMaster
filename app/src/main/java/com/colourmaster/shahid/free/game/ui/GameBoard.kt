@@ -1,5 +1,9 @@
 package com.colourmaster.shahid.free.game.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -14,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.colourmaster.shahid.free.core.designsystem.LocalAppSettings
@@ -37,6 +44,15 @@ import com.colourmaster.shahid.free.game.engine.BallSortEngine
 import com.colourmaster.shahid.free.game.models.BallItem
 import com.colourmaster.shahid.free.game.models.GameState
 import kotlin.math.roundToInt
+
+private data class ActiveFlight(
+    val fromIndex: Int,
+    val toIndex: Int,
+    val ball: BallItem,
+    val startPos: Offset,
+    val peakControl: Offset,
+    val endPos: Offset
+)
 
 @Composable
 fun GameBoard(
@@ -49,6 +65,7 @@ fun GameBoard(
 ) {
     val tokens = LocalThemeTokens.current
     val settings = LocalAppSettings.current
+    val density = LocalDensity.current
 
     val validDestinations = remember(gameState.selectedTubeIndex, gameState.tubes, settings.showValidDestinations) {
         val sel = gameState.selectedTubeIndex
@@ -65,15 +82,74 @@ fun GameBoard(
     var dragPosition by remember { mutableStateOf(Offset.Zero) }
     var boardOrigin by remember { mutableStateOf(Offset.Zero) }
 
+    // Fluid Ball Transfer & Burst FX state
+    var previousMovesCount by remember(gameState.levelConfig.levelId, gameState.levelConfig.mode) {
+        mutableIntStateOf(gameState.movesCount)
+    }
+    var activeFlight by remember { mutableStateOf<ActiveFlight?>(null) }
+    val flightProgress = remember { Animatable(0f) }
+    var landedTubeIndex by remember { mutableStateOf<Int?>(null) }
+    var landedPulseCounter by remember { mutableIntStateOf(0) }
+    var activeBurst by remember { mutableStateOf<BurstRequest?>(null) }
+    var burstCounter by remember { mutableIntStateOf(0) }
+
+    val ballPxHalf = with(density) { 21.dp.toPx() }
+
+    LaunchedEffect(gameState.movesCount, gameState.lastMove) {
+        val move = gameState.lastMove
+        if (gameState.movesCount > previousMovesCount && move != null && !settings.reducedMotion) {
+            val fromRect = tubeBounds[move.fromTubeIndex]
+            val toRect = tubeBounds[move.toTubeIndex]
+            if (fromRect != null && toRect != null) {
+                val startX = fromRect.center.x - boardOrigin.x - ballPxHalf
+                val startY = fromRect.top - boardOrigin.y - ballPxHalf * 0.4f
+                val destBallsCount = gameState.tubes.getOrNull(move.toTubeIndex)?.balls?.size ?: 1
+                val slotFraction = (1f - (destBallsCount.toFloat() / 4.8f)).coerceIn(0.18f, 0.85f)
+                val endX = toRect.center.x - boardOrigin.x - ballPxHalf
+                val endY = (toRect.top + toRect.height * slotFraction) - boardOrigin.y - ballPxHalf
+
+                val ctrlX = (startX + endX) / 2f
+                val ctrlY = minOf(startY, endY) - with(density) { 52.dp.toPx() }
+
+                activeFlight = ActiveFlight(
+                    fromIndex = move.fromTubeIndex,
+                    toIndex = move.toTubeIndex,
+                    ball = BallItem(move.movedColorId),
+                    startPos = Offset(startX, startY),
+                    peakControl = Offset(ctrlX, ctrlY),
+                    endPos = Offset(endX, endY)
+                )
+                val dur = (240 / settings.animationSpeedMultiplier.coerceIn(0.5f, 2.0f)).toInt().coerceIn(120, 420)
+                flightProgress.snapTo(0f)
+                flightProgress.animateTo(1f, tween(durationMillis = dur, easing = FastOutSlowInEasing))
+                activeFlight = null
+
+                landedTubeIndex = move.toTubeIndex
+                landedPulseCounter++
+
+                val isCompleted = BallSortEngine.isTubeComplete(gameState.tubes, move.toTubeIndex)
+                val ballColor = Color(tokens.ballColors[move.movedColorId.mod(tokens.ballColors.size)])
+                burstCounter++
+                activeBurst = BurstRequest(
+                    id = burstCounter,
+                    origin = Offset(endX + ballPxHalf, endY + ballPxHalf),
+                    color = if (isCompleted) Color(0xFF06D6A0) else ballColor,
+                    isLarge = isCompleted
+                )
+            }
+        }
+        previousMovesCount = gameState.movesCount
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(26.dp))
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(tokens.boardBackgroundStart),
-                        Color(tokens.boardBackgroundEnd)
+                        Color(tokens.boardBackgroundStart).copy(alpha = 0.92f),
+                        Color(tokens.boardBackgroundEnd).copy(alpha = 0.92f)
                     )
                 )
             )
@@ -158,6 +234,8 @@ fun GameBoard(
                         isHintSource = gameState.hintedMove?.fromTubeIndex == globalIdx,
                         isHintDest = gameState.hintedMove?.toTubeIndex == globalIdx,
                         isComplete = BallSortEngine.isTubeComplete(gameState.tubes, globalIdx),
+                        hideTopBall = activeFlight?.toIndex == globalIdx,
+                        landedPulseTrigger = if (landedTubeIndex == globalIdx) landedPulseCounter else 0,
                         invalidShakeTrigger = if (invalidShakeTubeIndex == globalIdx) invalidShakeCounter else 0,
                         tubeWidth = computedTubeW,
                         tubeHeight = computedTubeH,
@@ -183,6 +261,8 @@ fun GameBoard(
                             isHintSource = gameState.hintedMove?.fromTubeIndex == globalIdx,
                             isHintDest = gameState.hintedMove?.toTubeIndex == globalIdx,
                             isComplete = BallSortEngine.isTubeComplete(gameState.tubes, globalIdx),
+                            hideTopBall = activeFlight?.toIndex == globalIdx,
+                            landedPulseTrigger = if (landedTubeIndex == globalIdx) landedPulseCounter else 0,
                             invalidShakeTrigger = if (invalidShakeTubeIndex == globalIdx) invalidShakeCounter else 0,
                             tubeWidth = computedTubeW,
                             tubeHeight = computedTubeH,
@@ -195,6 +275,32 @@ fun GameBoard(
                 }
             }
         }
+
+        // Fluid Arc-Pouring Flying Ball Overlay
+        val flight = activeFlight
+        if (flight != null) {
+            val t = flightProgress.value
+            val oneMinusT = 1f - t
+            val x = oneMinusT * oneMinusT * flight.startPos.x +
+                2f * oneMinusT * t * flight.peakControl.x +
+                t * t * flight.endPos.x
+            val y = oneMinusT * oneMinusT * flight.startPos.y +
+                2f * oneMinusT * t * flight.peakControl.y +
+                t * t * flight.endPos.y
+            BallGraphic(
+                ball = flight.ball,
+                ballColors = tokens.ballColors,
+                skin = settings.selectedBallSkin,
+                showPattern = settings.ballPatternsEnabled,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
+                    .size(42.dp)
+            )
+        }
+
+        // Particle Burst Overlay on ball landing & tube completion
+        BoardBurstOverlay(burst = activeBurst)
 
         // Floating dragged ball overlay
         val activeDragBall = draggingBall

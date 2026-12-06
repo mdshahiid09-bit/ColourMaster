@@ -1,7 +1,10 @@
 package com.colourmaster.shahid.free.core.navigation
 
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.runtime.Composable
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -64,12 +67,23 @@ fun AppNavHost(
     settings: AppSettings
 ) {
     val navController = rememberNavController()
+    val animDuration = if (settings.reducedMotion) 0 else 240
 
     NavHost(
         navController = navController,
         startDestination = Screen.Splash.route,
-        enterTransition = { fadeIn() },
-        exitTransition = { fadeOut() }
+        enterTransition = {
+            fadeIn(tween(animDuration)) + slideInHorizontally(tween(animDuration)) { it / 10 }
+        },
+        exitTransition = {
+            fadeOut(tween(animDuration)) + slideOutHorizontally(tween(animDuration)) { -it / 10 }
+        },
+        popEnterTransition = {
+            fadeIn(tween(animDuration)) + slideInHorizontally(tween(animDuration)) { -it / 10 }
+        },
+        popExitTransition = {
+            fadeOut(tween(animDuration)) + slideOutHorizontally(tween(animDuration)) { it / 10 }
+        }
     ) {
         // A. Startup & Onboarding
         composable(Screen.Splash.route) {

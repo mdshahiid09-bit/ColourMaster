@@ -1,8 +1,18 @@
 package com.colourmaster.shahid.free.features.gameplay
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateIntAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +38,8 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -49,7 +61,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -59,6 +74,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.colourmaster.shahid.free.core.common.DateUtils
+import com.colourmaster.shahid.free.core.designsystem.LocalAppSettings
 import com.colourmaster.shahid.free.core.designsystem.LocalThemeTokens
 import com.colourmaster.shahid.free.core.designsystem.components.CmCoinBadge
 import com.colourmaster.shahid.free.core.designsystem.components.CmConfirmDialog
@@ -75,6 +91,7 @@ import com.colourmaster.shahid.free.game.models.GameState
 import com.colourmaster.shahid.free.game.models.GameStatus
 import com.colourmaster.shahid.free.game.ui.GameBoard
 import com.colourmaster.shahid.free.game.ui.VictoryConfettiOverlay
+import kotlinx.coroutines.delay
 
 @Composable
 fun GameplayScreen(
@@ -118,16 +135,28 @@ fun GameplayScreen(
         }
     }
 
+    val animatedCoins by animateIntAsState(
+        targetValue = stats?.coins ?: 0,
+        animationSpec = tween(400),
+        label = "hud_coins"
+    )
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = Color.Transparent
     ) { padding ->
-        CmScreenBackground(modifier = Modifier.fillMaxSize().padding(padding)) {
+        CmScreenBackground(mode = mode, modifier = Modifier.fillMaxSize().padding(padding)) {
             when {
                 uiState.isLoading -> CmLoadingState("Preparing level...")
                 uiState.errorMessage != null -> CmErrorState(uiState.errorMessage!!, onRetry = vm::restartLevel)
                 uiState.gameState != null -> {
                     val gs = uiState.gameState!!
+                    val animatedScore by animateIntAsState(
+                        targetValue = gs.score,
+                        animationSpec = tween(350),
+                        label = "hud_score"
+                    )
+
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier
@@ -135,56 +164,84 @@ fun GameplayScreen(
                                 .padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            // Top HUD
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                            // Redesigned Glassmorphic Top HUD
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = Color(tokens.cardColor).copy(alpha = 0.85f),
+                                border = BorderStroke(1.dp, Color(tokens.primaryColor).copy(alpha = 0.3f)),
+                                shadowElevation = 4.dp
                             ) {
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    IconButton(onClick = { vm.pauseGame() }) {
-                                        Icon(Icons.Rounded.Pause, contentDescription = "Pause", tint = Color(tokens.textColor))
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color(tokens.surfaceColor),
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
+                                            IconButton(onClick = { vm.pauseGame() }) {
+                                                Icon(Icons.Rounded.Pause, contentDescription = "Pause", tint = Color(tokens.textColor), modifier = Modifier.size(20.dp))
+                                            }
+                                        }
+                                        Column {
+                                            Text(
+                                                text = "${gs.levelConfig.mode.title} #${gs.levelConfig.levelId}",
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = Color(tokens.textColor),
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                            Surface(
+                                                shape = RoundedCornerShape(6.dp),
+                                                color = Color(tokens.secondaryColor).copy(alpha = 0.18f)
+                                            ) {
+                                                Text(
+                                                    text = gs.levelConfig.difficulty.displayName,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = Color(tokens.secondaryColor),
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                     }
-                                    Column {
-                                        Text(
-                                            text = "${gs.levelConfig.mode.title} #${gs.levelConfig.levelId}",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            color = Color(tokens.textColor)
-                                        )
-                                        Text(
-                                            text = gs.levelConfig.difficulty.displayName,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color(tokens.secondaryColor)
-                                        )
-                                    }
-                                }
 
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    CmCoinBadge(coins = stats?.coins ?: 0, onClick = onOpenShop)
-                                    IconButton(onClick = {
-                                        if (settings.confirmRestart) showRestartDialog = true else vm.restartLevel()
-                                    }) {
-                                        Icon(Icons.Rounded.Refresh, contentDescription = "Restart", tint = Color(tokens.textColor))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        CmCoinBadge(coins = animatedCoins, onClick = onOpenShop)
+                                        Surface(
+                                            shape = CircleShape,
+                                            color = Color(tokens.surfaceColor),
+                                            modifier = Modifier.size(38.dp)
+                                        ) {
+                                            IconButton(onClick = {
+                                                if (settings.confirmRestart) showRestartDialog = true else vm.restartLevel()
+                                            }) {
+                                                Icon(Icons.Rounded.Refresh, contentDescription = "Restart", tint = Color(tokens.textColor), modifier = Modifier.size(20.dp))
+                                            }
+                                        }
                                     }
                                 }
                             }
 
-                            // Stats Strip (Moves / Timer / Target)
+                            // Stats Strip (Moves / Timer / Animated Score)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 if (settings.showMoveCounter) {
                                     val moveText = gs.levelConfig.moveLimit?.let { "${gs.movesCount} / $it" } ?: "${gs.movesCount}"
-                                    HudChip("Moves", moveText, Modifier.weight(1f))
+                                    HudChip("Moves", moveText, Icons.Rounded.TrendingUp, Modifier.weight(1f))
                                 }
                                 if (settings.showTimer) {
                                     val timeText = gs.remainingSeconds?.let { DateUtils.formatDuration(it) }
                                         ?: DateUtils.formatDuration(gs.elapsedSeconds)
                                     val label = if (gs.levelConfig.timeLimitSeconds != null) "Left" else "Time"
-                                    HudChip(label, timeText, Modifier.weight(1f))
+                                    HudChip(label, timeText, Icons.Rounded.Timer, Modifier.weight(1f))
                                 }
-                                HudChip("Score", "${gs.score}", Modifier.weight(1f))
+                                HudChip("Score", "$animatedScore", Icons.Rounded.Star, Modifier.weight(1f))
                             }
 
                             // Main Puzzle Board
@@ -197,7 +254,7 @@ fun GameplayScreen(
                                 modifier = Modifier.weight(1f)
                             )
 
-                            // Booster Bar (respecting leftHandedMode by reversing order if enabled)
+                            // Upgraded Booster Bar
                             val boosterList = if (settings.leftHandedMode) BoosterType.entries.reversed() else BoosterType.entries
                             Row(
                                 modifier = Modifier
@@ -227,7 +284,10 @@ fun GameplayScreen(
                         VictoryConfettiOverlay(trigger = gs.status == GameStatus.WON)
 
                         // Pause Overlay
-                        if (gs.status == GameStatus.PAUSED) {
+                        AnimatedVisibility(
+                            visible = gs.status == GameStatus.PAUSED,
+                            enter = fadeIn() + scaleIn(initialScale = 0.92f)
+                        ) {
                             PauseOverlay(
                                 onResume = vm::resumeGame,
                                 onRestart = {
@@ -241,7 +301,10 @@ fun GameplayScreen(
                         }
 
                         // Level Completed Overlay
-                        if (gs.status == GameStatus.WON) {
+                        AnimatedVisibility(
+                            visible = gs.status == GameStatus.WON,
+                            enter = fadeIn() + scaleIn(initialScale = 0.88f)
+                        ) {
                             LevelCompletedOverlay(
                                 state = gs,
                                 coinsEarned = uiState.coinsEarnedOnWin,
@@ -252,7 +315,10 @@ fun GameplayScreen(
                         }
 
                         // Level Failed Overlay
-                        if (gs.status == GameStatus.FAILED_MOVES || gs.status == GameStatus.FAILED_TIME) {
+                        AnimatedVisibility(
+                            visible = gs.status == GameStatus.FAILED_MOVES || gs.status == GameStatus.FAILED_TIME,
+                            enter = fadeIn() + scaleIn(initialScale = 0.9f)
+                        ) {
                             LevelFailedOverlay(
                                 state = gs,
                                 onRetry = vm::restartLevel,
@@ -306,19 +372,25 @@ fun GameplayScreen(
 }
 
 @Composable
-private fun HudChip(label: String, value: String, modifier: Modifier = Modifier) {
+private fun HudChip(label: String, value: String, icon: ImageVector, modifier: Modifier = Modifier) {
     val tokens = LocalThemeTokens.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(14.dp),
-        color = Color(tokens.cardColor).copy(alpha = 0.85f)
+        shape = RoundedCornerShape(16.dp),
+        color = Color(tokens.cardColor).copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, Color(tokens.primaryColor).copy(alpha = 0.22f))
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
         ) {
-            Text(label, style = MaterialTheme.typography.labelSmall, color = Color(tokens.textColor).copy(alpha = 0.65f))
-            Text(value, style = MaterialTheme.typography.titleMedium, color = Color(tokens.textColor), fontWeight = FontWeight.Bold)
+            Icon(icon, contentDescription = null, tint = Color(tokens.secondaryColor), modifier = Modifier.size(16.dp))
+            Spacer(Modifier.size(5.dp))
+            Column {
+                Text(label, style = MaterialTheme.typography.labelSmall, color = Color(tokens.textColor).copy(alpha = 0.65f))
+                Text(value, style = MaterialTheme.typography.titleSmall, color = Color(tokens.textColor), fontWeight = FontWeight.Bold)
+            }
         }
     }
 }
@@ -330,6 +402,14 @@ private fun BoosterButton(
     onClick: () -> Unit
 ) {
     val tokens = LocalThemeTokens.current
+    val settings = LocalAppSettings.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (pressed && !settings.reducedMotion) 0.92f else 1f,
+        animationSpec = spring(),
+        label = "booster_scale"
+    )
     val icon: ImageVector = when (booster) {
         BoosterType.HINT -> Icons.Rounded.Lightbulb
         BoosterType.UNDO -> Icons.AutoMirrored.Rounded.Undo
@@ -339,32 +419,51 @@ private fun BoosterButton(
         BoosterType.REVEAL_BALL -> Icons.Rounded.Visibility
         BoosterType.AUTO_SORT -> Icons.Rounded.AutoFixHigh
     }
+    val available = count > 0
+
     Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color(tokens.cardColor),
+        shape = RoundedCornerShape(18.dp),
+        color = Color(tokens.cardColor).copy(alpha = if (available) 0.95f else 0.62f),
+        border = BorderStroke(
+            1.dp,
+            if (available) Color(tokens.primaryColor).copy(alpha = 0.45f)
+            else Color(tokens.textColor).copy(alpha = 0.15f)
+        ),
+        shadowElevation = if (available) 4.dp else 0.dp,
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
+            .scale(scale)
+            .alpha(if (available) 1f else 0.72f)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            modifier = Modifier
+                .background(
+                    Brush.verticalGradient(
+                        listOf(
+                            Color.White.copy(alpha = if (available) 0.08f else 0.02f),
+                            Color.Transparent
+                        )
+                    )
+                )
+                .padding(horizontal = 13.dp, vertical = 9.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             BadgedBox(
                 badge = {
                     Badge(
-                        containerColor = if (count > 0) Color(tokens.primaryColor) else Color(0xFFE63946),
+                        containerColor = if (available) Color(tokens.primaryColor) else Color(0xFFE63946),
                         contentColor = Color.White
                     ) {
-                        Text("$count")
+                        Text(if (available) "$count" else "${booster.coinCost}c")
                     }
                 }
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = booster.title,
-                    tint = Color(tokens.textColor),
+                    tint = if (available) Color(tokens.textColor) else Color(tokens.textColor).copy(alpha = 0.6f),
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -384,7 +483,7 @@ fun PauseOverlay(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.68f))
+            .background(Color.Black.copy(alpha = 0.70f))
             .systemBarsPadding()
             .padding(24.dp),
         contentAlignment = Alignment.Center
@@ -412,10 +511,30 @@ fun LevelCompletedOverlay(
     onHome: () -> Unit
 ) {
     val tokens = LocalThemeTokens.current
+    val settings = LocalAppSettings.current
+    val starScales = remember { List(3) { Animatable(0f) } }
+    val scoreAnim = remember { Animatable(0f) }
+    val coinsAnim = remember { Animatable(0f) }
+
+    LaunchedEffect(state.levelConfig.levelId, state.score, coinsEarned) {
+        if (settings.reducedMotion) {
+            starScales.forEach { it.snapTo(1f) }
+            scoreAnim.snapTo(state.score.toFloat())
+            coinsAnim.snapTo(coinsEarned.toFloat())
+        } else {
+            starScales.forEachIndexed { idx, anim ->
+                delay(140L * idx)
+                anim.animateTo(1f, spring(dampingRatio = 0.52f, stiffness = 360f))
+            }
+            scoreAnim.animateTo(state.score.toFloat(), tween(650))
+            coinsAnim.animateTo(coinsEarned.toFloat(), tween(500))
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.Black.copy(alpha = 0.65f))
+            .background(Color.Black.copy(alpha = 0.68f))
             .systemBarsPadding()
             .padding(24.dp),
         contentAlignment = Alignment.Center
@@ -426,25 +545,33 @@ fun LevelCompletedOverlay(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Level ${state.levelConfig.levelId} Cleared!", style = MaterialTheme.typography.headlineMedium, color = Color(tokens.textColor))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Level ${state.levelConfig.levelId} Cleared!",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = Color(tokens.textColor),
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     repeat(3) { idx ->
                         val earned = idx < state.starsEarned
                         Icon(
                             imageVector = Icons.Rounded.Star,
                             contentDescription = null,
                             tint = if (earned) Color(0xFFFFBE0B) else Color(tokens.textColor).copy(alpha = 0.2f),
-                            modifier = Modifier.size(40.dp)
+                            modifier = Modifier
+                                .size(44.dp)
+                                .scale(starScales[idx].value)
                         )
                     }
                 }
                 Text(
-                    "Moves: ${state.movesCount}  •  Time: ${DateUtils.formatDuration(state.elapsedSeconds)}  •  Score: ${state.score}",
+                    "Moves: ${state.movesCount}  •  Time: ${DateUtils.formatDuration(state.elapsedSeconds)}  •  Score: ${scoreAnim.value.toInt()}",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(tokens.textColor).copy(alpha = 0.85f)
+                    color = Color(tokens.textColor).copy(alpha = 0.88f),
+                    fontWeight = FontWeight.Medium
                 )
                 if (coinsEarned > 0) {
-                    CmCoinBadge(coins = coinsEarned)
+                    CmCoinBadge(coins = coinsAnim.value.toInt())
                 }
                 Spacer(Modifier.height(4.dp))
                 CmPrimaryButton("Next Level", icon = Icons.Rounded.PlayArrow, onClick = onNextLevel, modifier = Modifier.fillMaxWidth())

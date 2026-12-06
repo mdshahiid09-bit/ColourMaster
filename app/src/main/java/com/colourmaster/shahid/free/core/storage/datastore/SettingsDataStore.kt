@@ -59,7 +59,9 @@ data class AppSettings(
     val selectedBallSkin: BallSkin = BallSkin.GLOSSY,
     val selectedTubeSkin: TubeSkin = TubeSkin.CLASSIC_GLASS,
     val animationSpeedMultiplier: Float = 1.0f,
-    val particleEffectsEnabled: Boolean = true
+    val animationIntensity: Float = 1.0f,
+    val particleEffectsEnabled: Boolean = true,
+    val backgroundEffectsEnabled: Boolean = true
 )
 
 class SettingsDataStore(private val context: Context) {
@@ -100,7 +102,9 @@ class SettingsDataStore(private val context: Context) {
         val SELECTED_BALL_SKIN = stringPreferencesKey("selected_ball_skin")
         val SELECTED_TUBE_SKIN = stringPreferencesKey("selected_tube_skin")
         val ANIMATION_SPEED = floatPreferencesKey("animation_speed")
+        val ANIMATION_INTENSITY = floatPreferencesKey("animation_intensity")
         val PARTICLE_EFFECTS = booleanPreferencesKey("particle_effects")
+        val BACKGROUND_EFFECTS = booleanPreferencesKey("background_effects")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -141,7 +145,9 @@ class SettingsDataStore(private val context: Context) {
                 runCatching { TubeSkin.valueOf(it) }.getOrNull()
             } ?: TubeSkin.CLASSIC_GLASS,
             animationSpeedMultiplier = prefs[Keys.ANIMATION_SPEED] ?: 1.0f,
-            particleEffectsEnabled = prefs[Keys.PARTICLE_EFFECTS] ?: true
+            animationIntensity = prefs[Keys.ANIMATION_INTENSITY] ?: 1.0f,
+            particleEffectsEnabled = prefs[Keys.PARTICLE_EFFECTS] ?: true,
+            backgroundEffectsEnabled = prefs[Keys.BACKGROUND_EFFECTS] ?: true
         )
     }
 
@@ -183,7 +189,9 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.SELECTED_BALL_SKIN] = s.selectedBallSkin.name
             prefs[Keys.SELECTED_TUBE_SKIN] = s.selectedTubeSkin.name
             prefs[Keys.ANIMATION_SPEED] = s.animationSpeedMultiplier.coerceIn(0.5f, 2.0f)
+            prefs[Keys.ANIMATION_INTENSITY] = s.animationIntensity.coerceIn(0.3f, 1.5f)
             prefs[Keys.PARTICLE_EFFECTS] = s.particleEffectsEnabled
+            prefs[Keys.BACKGROUND_EFFECTS] = s.backgroundEffectsEnabled
         }
     }
 

@@ -23,7 +23,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -65,6 +64,12 @@ class GameplayViewModel(
 
     init {
         loadGame()
+        container.soundManager.startAmbientMusic()
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        container.soundManager.stopAmbientMusic()
     }
 
     private fun loadGame() {
@@ -99,7 +104,7 @@ class GameplayViewModel(
                     _uiState.value = _uiState.value.copy(gameState = ticked)
                     if (ticked.status == GameStatus.FAILED_TIME && !outcomeRecorded) {
                         outcomeRecorded = true
-                        container.soundManager.playInvalid()
+                        container.soundManager.playFail()
                         container.hapticManager.vibrateInvalid()
                         container.gameRepository.recordLevelFailure(ticked)
                     }
@@ -163,7 +168,11 @@ class GameplayViewModel(
                     } else if (next.status == GameStatus.FAILED_MOVES) {
                         handleLoss(next)
                     } else {
-                        container.soundManager.playMove()
+                        if (BallSortEngine.isTubeComplete(next.tubes, toIndex)) {
+                            container.soundManager.playTubeComplete()
+                        } else {
+                            container.soundManager.playMove()
+                        }
                         container.hapticManager.vibrateSuccess()
                         container.gameRepository.saveActiveGame(next)
                     }
@@ -194,13 +203,16 @@ class GameplayViewModel(
         container.soundManager.playWin()
         container.hapticManager.vibrateSuccess()
         val coins = container.gameRepository.recordLevelWin(wonState)
+        if (coins > 0) {
+            container.soundManager.playCoin()
+        }
         _uiState.value = _uiState.value.copy(coinsEarnedOnWin = coins)
     }
 
     private suspend fun handleLoss(lostState: GameState) {
         if (outcomeRecorded) return
         outcomeRecorded = true
-        container.soundManager.playInvalid()
+        container.soundManager.playFail()
         container.hapticManager.vibrateInvalid()
         container.gameRepository.recordLevelFailure(lostState)
     }
@@ -210,6 +222,7 @@ class GameplayViewModel(
         if (current.status == GameStatus.PLAYING) {
             val paused = current.copy(status = GameStatus.PAUSED)
             _uiState.value = _uiState.value.copy(gameState = paused)
+            container.soundManager.stopAmbientMusic()
             viewModelScope.launch { container.gameRepository.saveActiveGame(paused) }
         }
     }
@@ -219,6 +232,7 @@ class GameplayViewModel(
         if (current.status == GameStatus.PAUSED) {
             val resumed = current.copy(status = GameStatus.PLAYING)
             _uiState.value = _uiState.value.copy(gameState = resumed)
+            container.soundManager.startAmbientMusic()
         }
     }
 
@@ -227,6 +241,8 @@ class GameplayViewModel(
         outcomeRecorded = false
         val reset = BallSortEngine.restart(current)
         _uiState.value = _uiState.value.copy(gameState = reset, coinsEarnedOnWin = 0)
+        container.soundManager.playButton()
+        container.soundManager.startAmbientMusic()
         viewModelScope.launch { container.gameRepository.saveActiveGame(reset) }
     }
 
@@ -250,7 +266,6 @@ class GameplayViewModel(
         if (current.status != GameStatus.PLAYING || _uiState.value.isAutoSorting) return
 
         viewModelScope.launch {
-            // Check eligibility BEFORE consuming booster
             when (type) {
                 BoosterType.UNDO -> {
                     if (!current.canUndo) {
@@ -377,7 +392,7 @@ class GameplayViewModel(
                     handleWin(working)
                     return
                 }
-                delay(220L)
+                delay(280L)
             } else {
                 break
             }
