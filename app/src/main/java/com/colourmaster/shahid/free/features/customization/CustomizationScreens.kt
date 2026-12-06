@@ -678,6 +678,15 @@ fun AnimationSettingsScreen(container: AppContainer, onBack: () -> Unit) {
                         Switch(checked = s.reducedMotion, onCheckedChange = { c -> scope.launch { container.settingsDataStore.updateSettings { it.copy(reducedMotion = c) } } })
                     }
                 }
+                CmGlassCard {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Low Effects Mode", style = MaterialTheme.typography.titleMedium, color = Color(tokens.textColor))
+                            Text("Disable heavy glows and particle bursts for 60 FPS battery savings", style = MaterialTheme.typography.bodyMedium, color = Color(tokens.textColor).copy(alpha = 0.7f))
+                        }
+                        Switch(checked = s.lowEffectsMode, onCheckedChange = { c -> scope.launch { container.settingsDataStore.updateSettings { it.copy(lowEffectsMode = c) } } })
+                    }
+                }
             }
         }
     }

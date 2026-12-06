@@ -43,6 +43,7 @@ import com.colourmaster.shahid.free.core.designsystem.LocalThemeTokens
 import com.colourmaster.shahid.free.game.engine.BallSortEngine
 import com.colourmaster.shahid.free.game.models.BallItem
 import com.colourmaster.shahid.free.game.models.GameState
+import com.colourmaster.shahid.free.game.models.GameStatus
 import kotlin.math.roundToInt
 
 private data class ActiveFlight(
@@ -97,6 +98,9 @@ fun GameBoard(
 
     LaunchedEffect(gameState.movesCount, gameState.lastMove) {
         val move = gameState.lastMove
+        if (gameState.movesCount <= previousMovesCount) {
+            activeFlight = null
+        }
         if (gameState.movesCount > previousMovesCount && move != null && !settings.reducedMotion) {
             val fromRect = tubeBounds[move.fromTubeIndex]
             val toRect = tubeBounds[move.toTubeIndex]
@@ -158,7 +162,7 @@ fun GameBoard(
                 boardOrigin = Offset(b.left, b.top)
             }
             .then(
-                if (settings.dragAndDropEnabled) {
+                if (settings.dragAndDropEnabled && gameState.status == GameStatus.PLAYING) {
                     Modifier.pointerInput(gameState.tubes, gameState.status) {
                         detectDragGestures(
                             onDragStart = { startOffset ->
@@ -212,6 +216,7 @@ fun GameBoard(
         val spacing = 10.dp
         val computedTubeW = ((availableW - spacing * (maxCols - 1)) / maxCols).coerceIn(38.dp, 62.dp)
         val computedTubeH = (computedTubeW * 3.15f).coerceIn(124.dp, 188.dp)
+        val computedBallSize = (computedTubeW - 14.dp).coerceAtLeast(24.dp)
 
         val firstRow = gameState.tubes.take(firstRowCount)
         val secondRow = gameState.tubes.drop(firstRowCount)
@@ -295,7 +300,7 @@ fun GameBoard(
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .offset { IntOffset(x.roundToInt(), y.roundToInt()) }
-                    .size(42.dp)
+                    .size(computedBallSize)
             )
         }
 
@@ -318,7 +323,7 @@ fun GameBoard(
                             (dragPosition.y - 24f).roundToInt()
                         )
                     }
-                    .size(44.dp)
+                    .size(computedBallSize * 1.06f)
             )
         }
     }

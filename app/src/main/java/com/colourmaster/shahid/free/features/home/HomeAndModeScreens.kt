@@ -7,28 +7,28 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,7 +42,6 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -57,6 +56,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
@@ -66,7 +66,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -74,21 +76,24 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.colourmaster.shahid.free.core.common.DateUtils
-import com.colourmaster.shahid.free.core.designsystem.LocalAppSettings
 import com.colourmaster.shahid.free.core.designsystem.LocalThemeTokens
 import com.colourmaster.shahid.free.core.designsystem.components.CmCoinBadge
 import com.colourmaster.shahid.free.core.designsystem.components.CmEmptyState
 import com.colourmaster.shahid.free.core.designsystem.components.CmGlassCard
+import com.colourmaster.shahid.free.core.designsystem.components.CmMotionSpecs
 import com.colourmaster.shahid.free.core.designsystem.components.CmPrimaryButton
 import com.colourmaster.shahid.free.core.designsystem.components.CmScreenBackground
 import com.colourmaster.shahid.free.core.designsystem.components.CmSecondaryButton
 import com.colourmaster.shahid.free.core.designsystem.components.CmTopBar
+import com.colourmaster.shahid.free.core.designsystem.components.rememberPressScale
 import com.colourmaster.shahid.free.core.di.AppContainer
 import com.colourmaster.shahid.free.core.storage.datastore.AppSettings
 import com.colourmaster.shahid.free.features.customization.PlayerAvatarBadge
 import com.colourmaster.shahid.free.game.models.Difficulty
 import com.colourmaster.shahid.free.game.models.GameMode
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
@@ -116,240 +121,385 @@ fun HomeScreen(
     val settings by container.settingsDataStore.settingsFlow.collectAsState(initial = AppSettings())
     val stats by container.gameRepository.observeStats().collectAsState(initial = null)
     val activeGame by container.gameRepository.observeActiveGame().collectAsState(initial = null)
+    val rewardClaims by container.economyRepository.observeRewardClaims().collectAsState(initial = emptySet())
     val context = LocalContext.current
+
+    val todayKey = remember { "daily_login:${DateUtils.todayKey()}" }
+    val dailyRewardAvailable = todayKey !in rewardClaims
 
     val currentLevel = stats?.highestUnlockedLevel ?: 1
     val currentTier = Difficulty.forLevel(currentLevel)
     val tierCap = if (currentTier == Difficulty.MASTER) 1200 else currentTier.maxLevel
-    val tierProgress = ((currentLevel - currentTier.minLevel).toFloat() / (tierCap - currentTier.minLevel + 1).coerceAtLeast(1)).coerceIn(0.05f, 1f)
+    val rawTierProgress = ((currentLevel - currentTier.minLevel).toFloat() / (tierCap - currentTier.minLevel + 1).coerceAtLeast(1)).coerceIn(0.06f, 1f)
 
-    // Play button entrance scale
-    val entranceScale = remember { Animatable(0.86f) }
-    LaunchedEffect(Unit) {
-        if (settings.reducedMotion) entranceScale.snapTo(1f)
-        else entranceScale.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 320f))
+    val animatedProgress by animateFloatAsState(
+        targetValue = rawTierProgress,
+        animationSpec = if (settings.reducedMotion) tween(0) else tween(700, easing = CmMotionSpecs.SmoothEase),
+        label = "home_tier_progress"
+    )
+    val animatedCoins by animateIntAsState(
+        targetValue = stats?.coins ?: 0,
+        animationSpec = if (settings.reducedMotion) tween(0) else tween(550, easing = CmMotionSpecs.SmoothEase),
+        label = "home_coins"
+    )
+
+    // Coordinated Home entrance
+    val headerAlpha = remember { Animatable(if (settings.reducedMotion) 1f else 0f) }
+    val showcaseScale = remember { Animatable(if (settings.reducedMotion) 1f else 0.92f) }
+    val playScale = remember { Animatable(if (settings.reducedMotion) 1f else 0.88f) }
+
+    LaunchedEffect(settings.reducedMotion) {
+        if (settings.reducedMotion) {
+            headerAlpha.snapTo(1f)
+            showcaseScale.snapTo(1f)
+            playScale.snapTo(1f)
+        } else {
+            launch { headerAlpha.animateTo(1f, tween(360, easing = CmMotionSpecs.SmoothEase)) }
+            launch { showcaseScale.animateTo(1f, CmMotionSpecs.GentleSpring) }
+            launch { playScale.animateTo(1f, CmMotionSpecs.SnappySpring) }
+        }
     }
 
+    val lowEffects = settings.lowEffectsMode || settings.reducedMotion
+
     CmScreenBackground(modifier = Modifier.fillMaxSize()) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .systemBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 1. TOP SECTION: Avatar + Name + Level Progress + Coins + Trophy + Settings
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier.weight(1f),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    PlayerAvatarBadge(
-                        avatarIndex = settings.playerAvatarIndex,
-                        size = 46.dp,
-                        onClick = onOpenAvatar
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = settings.playerName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color(tokens.textColor),
-                            fontWeight = FontWeight.Bold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "Level $currentLevel • ${currentTier.displayName}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(tokens.secondaryColor)
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        LinearProgressIndicator(
-                            progress = { tierProgress },
-                            modifier = Modifier
-                                .fillMaxWidth(0.85f)
-                                .height(5.dp)
-                                .clip(RoundedCornerShape(3.dp)),
-                            color = Color(tokens.accentColor),
-                            trackColor = Color(tokens.textColor).copy(alpha = 0.16f)
-                        )
-                    }
-                }
+            val isCompactHeight = maxHeight < 640.dp
+            val showcaseHeight = (maxHeight * 0.31f).coerceIn(170.dp, 240.dp)
+            val scrollState = rememberScrollState()
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CmCoinBadge(coins = stats?.coins ?: 0, onClick = onOpenWallet)
-                        Surface(
-                            shape = CircleShape,
-                            color = Color(tokens.accentColor),
-                            modifier = Modifier
-                                .padding(start = 4.dp)
-                                .size(24.dp)
-                                .clip(CircleShape)
-                                .clickable(onClick = onOpenRewards)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = "Earn Coins",
-                                tint = Color(0xFF14161F),
-                                modifier = Modifier.padding(3.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(tokens.cardColor).copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, Color(tokens.primaryColor).copy(alpha = 0.35f)),
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        IconButton(onClick = onOpenAchievements) {
-                            Icon(
-                                imageVector = Icons.Rounded.EmojiEvents,
-                                contentDescription = "Achievements",
-                                tint = Color(tokens.accentColor),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-
-                    Surface(
-                        shape = CircleShape,
-                        color = Color(tokens.cardColor).copy(alpha = 0.85f),
-                        border = BorderStroke(1.dp, Color(tokens.primaryColor).copy(alpha = 0.35f)),
-                        modifier = Modifier.size(38.dp)
-                    ) {
-                        IconButton(onClick = onOpenSettings) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = "Settings & Hub",
-                                tint = Color(tokens.textColor),
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                    }
-                }
-            }
-
-            // 2. CENTRAL SECTION: 3D Branding + Animated 3D Glass Tubes & Glossy Balls
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "COLOUR MASTER",
-                    style = MaterialTheme.typography.displaySmall.copy(
-                        fontSize = 31.sp,
-                        letterSpacing = 1.5.sp
-                    ),
-                    color = Color(tokens.textColor),
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = Color(tokens.primaryColor).copy(alpha = 0.22f),
-                    border = BorderStroke(1.dp, Color(tokens.secondaryColor).copy(alpha = 0.45f))
-                ) {
-                    Text(
-                        text = "3D BALL SORT PUZZLE",
-                        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp),
-                        color = Color(tokens.secondaryColor),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
-                    )
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                Home3DTubeShowcase(
-                    ballColors = tokens.ballColors,
-                    primaryColor = Color(tokens.primaryColor),
-                    secondaryColor = Color(tokens.secondaryColor),
-                    reducedMotion = settings.reducedMotion,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(215.dp)
-                )
-            }
-
-            // 3. MAIN 3D PLAY BUTTON + Optional Resume Pill
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .scale(entranceScale.value),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .fillMaxSize()
+                    .then(if (isCompactHeight) Modifier.verticalScroll(scrollState) else Modifier)
+                    .heightIn(min = maxHeight)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Premium3DPlayButton(
-                    label = "PLAY",
-                    subtitle = "Level $currentLevel • ${currentTier.displayName}",
-                    reducedMotion = settings.reducedMotion,
-                    onClick = onOpenModes
-                )
-
-                if (activeGame != null) {
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color(tokens.cardColor).copy(alpha = 0.88f),
-                        border = BorderStroke(1.dp, Color(tokens.secondaryColor).copy(alpha = 0.5f)),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .clickable(onClick = onOpenContinue)
+                // 1. TOP PLAYER HEADER
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            alpha = headerAlpha.value
+                            translationY = (1f - headerAlpha.value) * -18f
+                        },
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Text(
-                            text = "Resume ${activeGame!!.levelConfig.mode.title} #${activeGame!!.levelConfig.levelId} (${activeGame!!.movesCount} moves)",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color(tokens.textColor),
-                            modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .drawBehind {
+                                    if (!lowEffects) {
+                                        drawCircle(
+                                            brush = Brush.radialGradient(
+                                                listOf(Color(tokens.secondaryColor).copy(alpha = 0.42f), Color.Transparent)
+                                            ),
+                                            radius = size.minDimension * 0.65f
+                                        )
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            PlayerAvatarBadge(
+                                avatarIndex = settings.playerAvatarIndex,
+                                size = 46.dp,
+                                onClick = {
+                                    container.hapticManager.vibrateLight()
+                                    onOpenAvatar()
+                                }
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = settings.playerName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = Color(tokens.textColor),
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "Level $currentLevel • ${currentTier.displayName}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(tokens.secondaryColor),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            LinearProgressIndicator(
+                                progress = { animatedProgress },
+                                modifier = Modifier
+                                    .fillMaxWidth(0.86f)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = Color(tokens.accentColor),
+                                trackColor = Color(tokens.textColor).copy(alpha = 0.16f)
+                            )
+                        }
+                    }
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            CmCoinBadge(
+                                coins = animatedCoins,
+                                onClick = {
+                                    container.hapticManager.vibrateLight()
+                                    onOpenWallet()
+                                }
+                            )
+                            HomeHeaderIconButton(
+                                icon = Icons.Rounded.Add,
+                                contentDescription = "Earn Coins",
+                                containerColor = Color(tokens.accentColor),
+                                iconTint = Color(0xFF14161F),
+                                borderColor = Color.Transparent,
+                                sizeDp = 26,
+                                iconSizeDp = 17,
+                                reducedMotion = settings.reducedMotion,
+                                onClick = {
+                                    container.hapticManager.vibrateLight()
+                                    onOpenRewards()
+                                },
+                                modifier = Modifier.padding(start = 4.dp)
+                            )
+                        }
+
+                        HomeHeaderIconButton(
+                            icon = Icons.Rounded.EmojiEvents,
+                            contentDescription = "Achievements",
+                            containerColor = Color(tokens.cardColor).copy(alpha = 0.88f),
+                            iconTint = Color(tokens.accentColor),
+                            borderColor = Color(tokens.primaryColor).copy(alpha = 0.4f),
+                            sizeDp = 38,
+                            iconSizeDp = 20,
+                            reducedMotion = settings.reducedMotion,
+                            onClick = {
+                                container.hapticManager.vibrateLight()
+                                onOpenAchievements()
+                            }
+                        )
+
+                        HomeHeaderIconButton(
+                            icon = Icons.Rounded.Settings,
+                            contentDescription = "Settings & Hub",
+                            containerColor = Color(tokens.cardColor).copy(alpha = 0.88f),
+                            iconTint = Color(tokens.textColor),
+                            borderColor = Color(tokens.primaryColor).copy(alpha = 0.4f),
+                            sizeDp = 38,
+                            iconSizeDp = 20,
+                            reducedMotion = settings.reducedMotion,
+                            onClick = {
+                                container.hapticManager.vibrateLight()
+                                onOpenSettings()
+                            }
                         )
                     }
                 }
-            }
 
-            // 4. BOTTOM SECTION: Minimal Clean Shortcuts (Daily Reward, Daily Puzzle, Share)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                HomeBottomPill(
-                    label = "Daily Reward",
-                    icon = Icons.Rounded.CardGiftcard,
-                    tint = Color(tokens.accentColor),
-                    onClick = onOpenRewards,
-                    modifier = Modifier.weight(1f)
-                )
-                HomeBottomPill(
-                    label = "Daily Puzzle",
-                    icon = Icons.Rounded.CalendarToday,
-                    tint = Color(tokens.secondaryColor),
-                    onClick = onOpenDailyChallenge,
-                    modifier = Modifier.weight(1f)
-                )
-                HomeBottomPill(
-                    label = "Share",
-                    icon = Icons.Rounded.Share,
-                    tint = Color(tokens.primaryColor),
-                    onClick = {
-                        val sendIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                "I'm on Level $currentLevel in Colour Master — Ball Sort Puzzle! Try sorting 1000+ colour puzzles offline."
+                // 2. CENTRAL 3D GAME SHOWCASE
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            scaleX = showcaseScale.value
+                            scaleY = showcaseScale.value
+                            alpha = headerAlpha.value
+                        },
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "COLOUR MASTER",
+                        style = MaterialTheme.typography.displaySmall.copy(
+                            fontSize = 31.sp,
+                            letterSpacing = 1.6.sp
+                        ),
+                        color = Color(tokens.textColor),
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = Color(tokens.primaryColor).copy(alpha = 0.24f),
+                        border = BorderStroke(1.dp, Color(tokens.secondaryColor).copy(alpha = 0.5f))
+                    ) {
+                        Text(
+                            text = "3D BALL SORT PUZZLE",
+                            style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 2.sp),
+                            color = Color(tokens.secondaryColor),
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Spacer(Modifier.height(6.dp))
+
+                    Home3DTubeShowcase(
+                        ballColors = tokens.ballColors,
+                        primaryColor = Color(tokens.primaryColor),
+                        secondaryColor = Color(tokens.secondaryColor),
+                        accentColor = Color(tokens.accentColor),
+                        reducedMotion = settings.reducedMotion,
+                        lowEffects = lowEffects,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(showcaseHeight)
+                    )
+                }
+
+                // 3. PREMIUM 3D PLAY BUTTON + OPTIONAL RESUME PILL
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .scale(playScale.value),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Premium3DPlayButton(
+                        label = "PLAY",
+                        subtitle = "Level $currentLevel • ${currentTier.displayName}",
+                        reducedMotion = settings.reducedMotion,
+                        lowEffects = lowEffects,
+                        onClick = {
+                            container.hapticManager.vibrateLight()
+                            container.soundManager.playButton()
+                            onOpenModes()
+                        }
+                    )
+
+                    if (activeGame != null) {
+                        val resumeInteraction = remember { MutableInteractionSource() }
+                        val resumeScale by rememberPressScale(resumeInteraction, settings.reducedMotion, 0.96f)
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = Color(tokens.cardColor).copy(alpha = 0.88f),
+                            border = BorderStroke(1.dp, Color(tokens.secondaryColor).copy(alpha = 0.55f)),
+                            modifier = Modifier
+                                .scale(resumeScale)
+                                .clip(RoundedCornerShape(50))
+                                .clickable(
+                                    interactionSource = resumeInteraction,
+                                    indication = null,
+                                    onClick = {
+                                        container.hapticManager.vibrateLight()
+                                        onOpenContinue()
+                                    }
+                                )
+                        ) {
+                            Text(
+                                text = "Resume ${activeGame!!.levelConfig.mode.title} #${activeGame!!.levelConfig.levelId} (${activeGame!!.movesCount} moves)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = Color(tokens.textColor),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
                             )
                         }
-                        context.startActivity(Intent.createChooser(sendIntent, "Share Colour Master"))
-                    },
-                    modifier = Modifier.weight(1f)
-                )
+                    }
+                }
+
+                // 4. BOTTOM MINIMAL NAVIGATION
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    HomeBottomPill(
+                        label = "Daily Reward",
+                        icon = Icons.Rounded.CardGiftcard,
+                        tint = Color(tokens.accentColor),
+                        showBadge = dailyRewardAvailable,
+                        badgeColor = Color(0xFFFFBE0B),
+                        reducedMotion = settings.reducedMotion,
+                        onClick = {
+                            container.hapticManager.vibrateLight()
+                            onOpenRewards()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    HomeBottomPill(
+                        label = "Daily Puzzle",
+                        icon = Icons.Rounded.CalendarToday,
+                        tint = Color(tokens.secondaryColor),
+                        showBadge = false,
+                        badgeColor = Color(tokens.secondaryColor),
+                        reducedMotion = settings.reducedMotion,
+                        onClick = {
+                            container.hapticManager.vibrateLight()
+                            onOpenDailyChallenge()
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                    HomeBottomPill(
+                        label = "Share",
+                        icon = Icons.Rounded.Share,
+                        tint = Color(tokens.primaryColor),
+                        showBadge = false,
+                        badgeColor = Color(tokens.primaryColor),
+                        reducedMotion = settings.reducedMotion,
+                        onClick = {
+                            container.hapticManager.vibrateLight()
+                            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                    Intent.EXTRA_TEXT,
+                                    "I'm on Level $currentLevel in Colour Master — Ball Sort Puzzle! Try sorting 1000+ colour puzzles offline."
+                                )
+                            }
+                            context.startActivity(Intent.createChooser(sendIntent, "Share Colour Master"))
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeHeaderIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    containerColor: Color,
+    iconTint: Color,
+    borderColor: Color,
+    sizeDp: Int,
+    iconSizeDp: Int,
+    reducedMotion: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale by rememberPressScale(interactionSource, reducedMotion, 0.90f)
+    Surface(
+        shape = CircleShape,
+        color = containerColor,
+        border = if (borderColor != Color.Transparent) BorderStroke(1.dp, borderColor) else null,
+        modifier = modifier
+            .size(sizeDp.dp)
+            .scale(scale)
+            .clip(CircleShape)
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = iconTint,
+                modifier = Modifier.size(iconSizeDp.dp)
+            )
         }
     }
 }
@@ -359,15 +509,17 @@ private fun Home3DTubeShowcase(
     ballColors: List<Long>,
     primaryColor: Color,
     secondaryColor: Color,
+    accentColor: Color,
     reducedMotion: Boolean,
+    lowEffects: Boolean,
     modifier: Modifier = Modifier
 ) {
     val floatPhase = if (!reducedMotion) {
         val inf = rememberInfiniteTransition(label = "home_3d_tubes")
         val p by inf.animateFloat(
             initialValue = 0f,
-            targetValue = (2f * Math.PI).toFloat(),
-            animationSpec = infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart),
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(4800, easing = LinearEasing), RepeatMode.Restart),
             label = "tube_bob"
         )
         p
@@ -378,42 +530,68 @@ private fun Home3DTubeShowcase(
         val h = size.height
         val cx = w / 2f
 
-        // Glowing 3D neon platform at bottom
-        val platY = h * 0.85f
+        // Soft background atmospheric glow behind showcase
+        if (!lowEffects) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(primaryColor.copy(alpha = 0.24f), secondaryColor.copy(alpha = 0.09f), Color.Transparent),
+                    center = Offset(cx, h * 0.52f),
+                    radius = w * 0.44f
+                ),
+                radius = w * 0.44f,
+                center = Offset(cx, h * 0.52f)
+            )
+        }
+
+        // Illuminated 3D neon platform at bottom
+        val platY = h * 0.87f
         drawOval(
             brush = Brush.radialGradient(
-                listOf(primaryColor.copy(alpha = 0.55f), secondaryColor.copy(alpha = 0.25f), Color.Transparent),
+                listOf(primaryColor.copy(alpha = 0.55f), secondaryColor.copy(alpha = 0.22f), Color.Transparent),
                 center = Offset(cx, platY),
-                radius = w * 0.46f
+                radius = w * 0.44f
             ),
-            topLeft = Offset(cx - w * 0.42f, platY - 26f),
-            size = Size(w * 0.84f, 52f)
+            topLeft = Offset(cx - w * 0.40f, platY - 24f),
+            size = Size(w * 0.80f, 48f)
         )
         drawOval(
-            color = secondaryColor.copy(alpha = 0.5f),
-            topLeft = Offset(cx - w * 0.34f, platY - 12f),
-            size = Size(w * 0.68f, 24f),
-            style = Stroke(width = 2.5f)
+            color = secondaryColor.copy(alpha = 0.55f),
+            topLeft = Offset(cx - w * 0.32f, platY - 11f),
+            size = Size(w * 0.64f, 22f),
+            style = Stroke(width = 2.4f)
+        )
+        drawOval(
+            color = Color.White.copy(alpha = 0.24f),
+            topLeft = Offset(cx - w * 0.24f, platY - 7f),
+            size = Size(w * 0.48f, 14f),
+            style = Stroke(width = 1.4f)
         )
 
-        val tubeW = (w * 0.145f).coerceIn(48f, 76f)
-        val tubeH = h * 0.68f
-        val spacing = tubeW * 1.38f
+        // Tube geometry safely padded below top edge so floating ball never clips
+        val tubeW = (w * 0.142f).coerceIn(44f, 70f)
+        val tubeH = h * 0.56f
+        val spacing = tubeW * 1.42f
         val tubeCenters = listOf(cx - spacing, cx, cx + spacing)
         val tubeStacks = listOf(
             listOf(0, 1, 0),
-            listOf(2, 2, 2, 3),
+            listOf(2, 2, 2),
             listOf(1, 0, 1)
         )
 
         tubeCenters.forEachIndexed { tIdx, tx ->
-            val bobY = if (tIdx == 1) sin(floatPhase) * 6f else sin(floatPhase + tIdx * 1.4f) * 4f
+            val bobY = if (tIdx == 1) sin(floatPhase) * 4.5f else sin(floatPhase + tIdx * 1.6f) * 3f
             val left = tx - tubeW / 2f
-            val top = h * 0.12f + bobY
+            val top = h * 0.25f + bobY
             val bottom = top + tubeH
             val cornerR = tubeW / 2.2f
 
-            // Tube glass path
+            // Ambient shadow on platform under each tube
+            drawOval(
+                color = Color.Black.copy(alpha = 0.36f),
+                topLeft = Offset(tx - tubeW * 0.45f, platY - 6f),
+                size = Size(tubeW * 0.90f, 12f)
+            )
+
             val path = Path().apply {
                 moveTo(left, top)
                 lineTo(left, bottom - cornerR)
@@ -429,7 +607,7 @@ private fun Home3DTubeShowcase(
                 brush = Brush.horizontalGradient(
                     listOf(
                         Color.White.copy(alpha = 0.24f),
-                        Color.White.copy(alpha = 0.08f),
+                        Color.White.copy(alpha = 0.07f),
                         Color.White.copy(alpha = 0.16f)
                     ),
                     startX = left,
@@ -438,59 +616,108 @@ private fun Home3DTubeShowcase(
             )
 
             // Glossy 3D balls inside tube
-            val ballR = tubeW * 0.38f
+            val ballR = tubeW * 0.37f
             val stack = tubeStacks[tIdx]
             stack.forEachIndexed { bIdx, colorIdx ->
-                val by = bottom - ballR * 1.25f - bIdx * (ballR * 2.05f)
+                val by = bottom - ballR * 1.25f - bIdx * (ballR * 2.04f)
                 val baseC = Color(ballColors[colorIdx % ballColors.size])
+                // Ball ambient shadow
+                drawCircle(
+                    color = Color.Black.copy(alpha = 0.22f),
+                    radius = ballR * 0.92f,
+                    center = Offset(tx, by + ballR * 0.15f)
+                )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.85f), baseC, baseC.copy(alpha = 0.85f)),
-                        center = Offset(tx - ballR * 0.3f, by - ballR * 0.3f),
+                        listOf(Color.White.copy(alpha = 0.85f), baseC, baseC.copy(alpha = 0.82f)),
+                        center = Offset(tx - ballR * 0.30f, by - ballR * 0.30f),
                         radius = ballR * 1.35f
                     ),
                     radius = ballR,
                     center = Offset(tx, by)
                 )
+                // Crisp specular dot
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.55f),
+                    radius = ballR * 0.22f,
+                    center = Offset(tx - ballR * 0.32f, by - ballR * 0.35f)
+                )
             }
 
-            // Floating top ball above center tube
+            // Floating ball above center tube (safely inside bounds)
             if (tIdx == 1) {
-                val floatBallY = top - ballR * 1.2f + sin(floatPhase * 1.5f) * 5f
+                val floatBallY = top - ballR * 1.35f + sin(floatPhase * 1.4f) * 4.5f
                 val floatColor = Color(ballColors[3 % ballColors.size])
-                drawCircle(
-                    color = floatColor.copy(alpha = 0.35f),
-                    radius = ballR * 1.35f,
-                    center = Offset(tx, floatBallY)
-                )
+                if (!lowEffects) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            listOf(floatColor.copy(alpha = 0.42f), Color.Transparent),
+                            center = Offset(tx, floatBallY),
+                            radius = ballR * 1.75f
+                        ),
+                        radius = ballR * 1.75f,
+                        center = Offset(tx, floatBallY)
+                    )
+                }
                 drawCircle(
                     brush = Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.9f), floatColor, floatColor.copy(alpha = 0.85f)),
-                        center = Offset(tx - ballR * 0.3f, floatBallY - ballR * 0.3f),
+                        listOf(Color.White.copy(alpha = 0.92f), floatColor, floatColor.copy(alpha = 0.84f)),
+                        center = Offset(tx - ballR * 0.30f, floatBallY - ballR * 0.30f),
                         radius = ballR * 1.35f
                     ),
                     radius = ballR,
                     center = Offset(tx, floatBallY)
                 )
+                drawCircle(
+                    color = Color.White.copy(alpha = 0.68f),
+                    radius = ballR * 0.24f,
+                    center = Offset(tx - ballR * 0.32f, floatBallY - ballR * 0.35f)
+                )
             }
 
-            // Specular streak
+            // Primary + secondary glass specular streaks
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.30f),
+                color = Color.White.copy(alpha = 0.32f),
                 topLeft = Offset(left + tubeW * 0.16f, top + 12f),
-                size = Size(tubeW * 0.11f, tubeH - cornerR - 18f),
+                size = Size(tubeW * 0.10f, tubeH - cornerR - 18f),
                 cornerRadius = CornerRadius(6f, 6f)
+            )
+            drawRoundRect(
+                color = Color.White.copy(alpha = 0.12f),
+                topLeft = Offset(left + tubeW * 0.80f, top + 18f),
+                size = Size(tubeW * 0.05f, tubeH - cornerR - 26f),
+                cornerRadius = CornerRadius(4f, 4f)
             )
 
             // Tube border & rim
-            drawPath(path = path, color = Color.White.copy(alpha = 0.65f), style = Stroke(width = 3f))
+            drawPath(path = path, color = Color.White.copy(alpha = 0.68f), style = Stroke(width = 2.8f))
             drawRoundRect(
-                color = Color.White.copy(alpha = 0.85f),
-                topLeft = Offset(left - 3f, top - 6f),
-                size = Size(tubeW + 6f, 9f),
-                cornerRadius = CornerRadius(5f, 5f),
-                style = Stroke(width = 2.5f)
+                color = Color.White.copy(alpha = 0.88f),
+                topLeft = Offset(left - 3f, top - 5f),
+                size = Size(tubeW + 6f, 8.5f),
+                cornerRadius = CornerRadius(4.5f, 4.5f),
+                style = Stroke(width = 2.4f)
             )
+        }
+
+        // Subtle drifting light orbs around showcase
+        if (!lowEffects) {
+            val orbOffsets = listOf(
+                Triple(0.18f, 0.32f, accentColor),
+                Triple(0.84f, 0.38f, secondaryColor),
+                Triple(0.24f, 0.72f, primaryColor),
+                Triple(0.78f, 0.70f, accentColor)
+            )
+            orbOffsets.forEachIndexed { idx, (ox, oy, c) ->
+                val dx = cos(floatPhase + idx * 1.7f) * 8f
+                val dy = sin(floatPhase + idx * 1.3f) * 6f
+                val pos = Offset(w * ox + dx, h * oy + dy)
+                drawCircle(
+                    color = c.copy(alpha = 0.55f),
+                    radius = 3.5f,
+                    center = pos
+                )
+            }
         }
     }
 }
@@ -500,71 +727,103 @@ private fun Premium3DPlayButton(
     label: String,
     subtitle: String,
     reducedMotion: Boolean,
+    lowEffects: Boolean,
     onClick: () -> Unit
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val pressed by interactionSource.collectIsPressedAsState()
-    val pressScale by animateFloatAsState(
-        targetValue = if (pressed && !reducedMotion) 0.95f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
-        label = "play_press"
-    )
+    val pressScale by rememberPressScale(interactionSource, reducedMotion, 0.95f)
 
-    val sweepProgress = if (!reducedMotion) {
-        val inf = rememberInfiniteTransition(label = "play_sweep")
-        val p by inf.animateFloat(
-            initialValue = -0.4f,
-            targetValue = 1.4f,
-            animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Restart),
-            label = "sweep_x"
+    // Gentle idle breathing + occasional diagonal sheen sweep
+    val breatheScale: Float
+    val sweepProgress: Float
+    if (!reducedMotion) {
+        val inf = rememberInfiniteTransition(label = "play_3d_anim")
+        val b by inf.animateFloat(
+            initialValue = 1.0f,
+            targetValue = 1.016f,
+            animationSpec = infiniteRepeatable(tween(2600, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+            label = "play_breathe"
         )
-        p
-    } else -1f
+        val s by inf.animateFloat(
+            initialValue = -0.35f,
+            targetValue = 1.65f,
+            animationSpec = infiniteRepeatable(tween(3600, easing = FastOutSlowInEasing), RepeatMode.Restart),
+            label = "play_sheen"
+        )
+        breatheScale = b
+        sweepProgress = s
+    } else {
+        breatheScale = 1f
+        sweepProgress = -1f
+    }
 
     Box(
         modifier = Modifier
             .fillMaxWidth(0.84f)
-            .scale(pressScale)
+            .scale(pressScale * breatheScale)
             .shadow(
-                elevation = 16.dp,
-                shape = RoundedCornerShape(28.dp),
+                elevation = if (lowEffects) 8.dp else 18.dp,
+                shape = RoundedCornerShape(30.dp),
                 ambientColor = Color(0xFFFFBE0B),
                 spotColor = Color(0xFFFF4D8D)
             )
-            .clip(RoundedCornerShape(28.dp))
+            .clip(RoundedCornerShape(30.dp))
             .background(
                 Brush.horizontalGradient(
-                    listOf(Color(0xFF7B2CBF), Color(0xFFFF4D8D), Color(0xFFFF85A1))
+                    listOf(Color(0xFF7B2CBF), Color(0xFFE03E8C), Color(0xFFFF6B9E))
                 )
             )
             .drawWithContent {
                 drawContent()
-                if (sweepProgress in 0f..1f) {
+                // Top glossy 3D highlight band
+                drawRoundRect(
+                    brush = Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.34f), Color.Transparent),
+                        startY = 0f,
+                        endY = size.height * 0.48f
+                    ),
+                    cornerRadius = CornerRadius(30.dp.toPx(), 30.dp.toPx()),
+                    size = Size(size.width, size.height * 0.48f)
+                )
+                // Controlled angled glass sheen sweep
+                if (!lowEffects && sweepProgress in 0f..1.15f) {
                     val x = size.width * sweepProgress
-                    drawRect(
+                    val slant = size.height * 0.45f
+                    val sheenPath = Path().apply {
+                        moveTo(x - 28f, 0f)
+                        lineTo(x + 28f, 0f)
+                        lineTo(x + 28f - slant, size.height)
+                        lineTo(x - 28f - slant, size.height)
+                        close()
+                    }
+                    drawPath(
+                        path = sheenPath,
                         brush = Brush.horizontalGradient(
-                            listOf(Color.Transparent, Color.White.copy(alpha = 0.35f), Color.Transparent),
-                            startX = x - 70f,
-                            endX = x + 70f
+                            listOf(Color.Transparent, Color.White.copy(alpha = 0.24f), Color.Transparent),
+                            startX = x - slant - 28f,
+                            endX = x + 28f
                         )
                     )
                 }
             }
             .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
-            .padding(vertical = 16.dp, horizontal = 24.dp),
+            .padding(vertical = 15.dp, horizontal = 24.dp),
         contentAlignment = Alignment.Center
     ) {
-        // Golden outer rim inside border
+        // Golden gradient inner rim
         Surface(
             color = Color.Transparent,
-            shape = RoundedCornerShape(28.dp),
-            border = BorderStroke(2.dp, Color(0xFFFFD166).copy(alpha = 0.85f)),
+            shape = RoundedCornerShape(30.dp),
+            border = BorderStroke(
+                2.dp,
+                Brush.linearGradient(listOf(Color(0xFFFFE066), Color(0xFFFF9E00), Color(0xFFFFE066)))
+            ),
             modifier = Modifier.matchParentSize()
         ) {}
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = Icons.Rounded.PlayArrow,
@@ -572,17 +831,18 @@ private fun Premium3DPlayButton(
                 tint = Color.White,
                 modifier = Modifier.size(34.dp)
             )
+            Spacer(Modifier.size(8.dp))
             Column(horizontalAlignment = Alignment.Start) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.headlineSmall.copy(letterSpacing = 1.2.sp),
                     color = Color.White,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.labelSmall,
-                    color = Color.White.copy(alpha = 0.88f)
+                    color = Color.White.copy(alpha = 0.90f)
                 )
             }
         }
@@ -594,31 +854,52 @@ private fun HomeBottomPill(
     label: String,
     icon: ImageVector,
     tint: Color,
+    showBadge: Boolean,
+    badgeColor: Color,
+    reducedMotion: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val tokens = LocalThemeTokens.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val scale by rememberPressScale(interactionSource, reducedMotion, 0.94f)
+
     Surface(
         modifier = modifier
+            .scale(scale)
             .clip(RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        color = Color(tokens.cardColor).copy(alpha = 0.84f),
-        border = BorderStroke(1.dp, Color(tokens.primaryColor).copy(alpha = 0.25f))
+        color = Color(tokens.cardColor).copy(alpha = 0.86f),
+        border = BorderStroke(1.dp, Color(tokens.primaryColor).copy(alpha = 0.28f))
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(tokens.textColor),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(20.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(tokens.textColor),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (showBadge) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 7.dp, end = 9.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(badgeColor)
+                )
+            }
         }
     }
 }

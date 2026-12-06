@@ -78,7 +78,7 @@ fun AmbientBackgroundLayer(
         }
     }
 
-    val animate = settings.backgroundEffectsEnabled && !settings.reducedMotion
+    val animate = settings.backgroundEffectsEnabled && !settings.reducedMotion && !settings.lowEffectsMode
     val phase = if (animate) {
         val transition = rememberInfiniteTransition(label = "ambient_bg")
         val p by transition.animateFloat(
@@ -167,7 +167,7 @@ fun BoardBurstOverlay(
     modifier: Modifier = Modifier
 ) {
     val settings = LocalAppSettings.current
-    if (burst == null || !settings.particleEffectsEnabled || settings.reducedMotion) return
+    if (burst == null || !settings.particleEffectsEnabled || settings.reducedMotion || settings.lowEffectsMode) return
 
     val progress = remember(burst.id) { Animatable(0f) }
     val dots = remember(burst.id) {

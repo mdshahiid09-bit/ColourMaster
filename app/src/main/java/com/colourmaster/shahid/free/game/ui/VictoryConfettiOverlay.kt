@@ -37,7 +37,7 @@ fun VictoryConfettiOverlay(
 ) {
     val tokens = LocalThemeTokens.current
     val settings = LocalAppSettings.current
-    if (!trigger || !settings.particleEffectsEnabled || settings.reducedMotion) return
+    if (!trigger || !settings.particleEffectsEnabled || settings.reducedMotion || settings.lowEffectsMode) return
 
     val progress = remember { Animatable(0f) }
     val particles = remember(tokens.winEffectColors) {

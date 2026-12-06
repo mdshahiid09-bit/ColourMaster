@@ -65,7 +65,8 @@ data class AppSettings(
     val animationSpeedMultiplier: Float = 1.0f,
     val animationIntensity: Float = 1.0f,
     val particleEffectsEnabled: Boolean = true,
-    val backgroundEffectsEnabled: Boolean = true
+    val backgroundEffectsEnabled: Boolean = true,
+    val lowEffectsMode: Boolean = false
 )
 
 class SettingsDataStore(private val context: Context) {
@@ -111,6 +112,7 @@ class SettingsDataStore(private val context: Context) {
         val ANIMATION_INTENSITY = floatPreferencesKey("animation_intensity")
         val PARTICLE_EFFECTS = booleanPreferencesKey("particle_effects")
         val BACKGROUND_EFFECTS = booleanPreferencesKey("background_effects")
+        val LOW_EFFECTS_MODE = booleanPreferencesKey("low_effects_mode")
     }
 
     val settingsFlow: Flow<AppSettings> = context.dataStore.data.map { prefs ->
@@ -155,7 +157,8 @@ class SettingsDataStore(private val context: Context) {
             animationSpeedMultiplier = prefs[Keys.ANIMATION_SPEED] ?: 1.0f,
             animationIntensity = prefs[Keys.ANIMATION_INTENSITY] ?: 1.0f,
             particleEffectsEnabled = prefs[Keys.PARTICLE_EFFECTS] ?: true,
-            backgroundEffectsEnabled = prefs[Keys.BACKGROUND_EFFECTS] ?: true
+            backgroundEffectsEnabled = prefs[Keys.BACKGROUND_EFFECTS] ?: true,
+            lowEffectsMode = prefs[Keys.LOW_EFFECTS_MODE] ?: false
         )
     }
 
@@ -202,6 +205,7 @@ class SettingsDataStore(private val context: Context) {
             prefs[Keys.ANIMATION_INTENSITY] = s.animationIntensity.coerceIn(0.3f, 1.5f)
             prefs[Keys.PARTICLE_EFFECTS] = s.particleEffectsEnabled
             prefs[Keys.BACKGROUND_EFFECTS] = s.backgroundEffectsEnabled
+            prefs[Keys.LOW_EFFECTS_MODE] = s.lowEffectsMode
         }
     }
 
