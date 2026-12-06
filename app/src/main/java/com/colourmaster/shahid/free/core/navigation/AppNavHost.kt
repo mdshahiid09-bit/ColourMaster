@@ -165,9 +165,11 @@ fun AppNavHost(
         }
         composable(Screen.ModeSelection.route) {
             ModeSelectionScreen(
+                container = container,
                 onBack = { navController.popBackStack() },
                 onOpenLevelMap = { mode -> navController.navigate(Screen.LevelMap.createRoute(mode)) },
-                onOpenDailyChallenge = { navController.navigate(Screen.DailyChallenge.route) }
+                onOpenDailyChallenge = { navController.navigate(Screen.DailyChallenge.route) },
+                onOpenWallet = { navController.navigate(Screen.CoinWallet.route) }
             )
         }
         composable(

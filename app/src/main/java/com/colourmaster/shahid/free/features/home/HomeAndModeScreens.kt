@@ -72,6 +72,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -904,46 +906,273 @@ private fun HomeBottomPill(
     }
 }
 
+private data class ModeCardPalette(
+    val bgTop: Color,
+    val bgBottom: Color,
+    val borderStart: Color,
+    val borderEnd: Color,
+    val bannerColor: Color,
+    val buttonColor: Color
+)
+
+private fun paletteForMode(mode: GameMode): ModeCardPalette = when (mode) {
+    GameMode.CLASSIC -> ModeCardPalette(
+        bgTop = Color(0xFF1E3A8A),
+        bgBottom = Color(0xFF0F172A),
+        borderStart = Color(0xFF60A5FA),
+        borderEnd = Color(0xFF38BDF8),
+        bannerColor = Color(0xFF2563EB),
+        buttonColor = Color(0xFF3B82F6)
+    )
+    GameMode.MYSTERY -> ModeCardPalette(
+        bgTop = Color(0xFF581C87),
+        bgBottom = Color(0xFF1E1B4B),
+        borderStart = Color(0xFFC084FC),
+        borderEnd = Color(0xFF22D3EE),
+        bannerColor = Color(0xFF7E22CE),
+        buttonColor = Color(0xFF9333EA)
+    )
+    GameMode.CHALLENGE -> ModeCardPalette(
+        bgTop = Color(0xFF065F46),
+        bgBottom = Color(0xFF064E3B),
+        borderStart = Color(0xFF6EE7B7),
+        borderEnd = Color(0xFF10B981),
+        bannerColor = Color(0xFF059669),
+        buttonColor = Color(0xFF10B981)
+    )
+    GameMode.TIME_ATTACK -> ModeCardPalette(
+        bgTop = Color(0xFF9A3412),
+        bgBottom = Color(0xFF451A03),
+        borderStart = Color(0xFFFDE047),
+        borderEnd = Color(0xFFF97316),
+        bannerColor = Color(0xFFEA580C),
+        buttonColor = Color(0xFFF59E0B)
+    )
+    GameMode.DAILY_CHALLENGE -> ModeCardPalette(
+        bgTop = Color(0xFF0F766E),
+        bgBottom = Color(0xFF1E1B4B),
+        borderStart = Color(0xFFF472B6),
+        borderEnd = Color(0xFF22D3EE),
+        bannerColor = Color(0xFF0D9488),
+        buttonColor = Color(0xFFEC4899)
+    )
+}
+
 @Composable
 fun ModeSelectionScreen(
+    container: AppContainer,
     onBack: () -> Unit,
     onOpenLevelMap: (GameMode) -> Unit,
-    onOpenDailyChallenge: () -> Unit
+    onOpenDailyChallenge: () -> Unit,
+    onOpenWallet: () -> Unit
 ) {
-    val tokens = LocalThemeTokens.current
+    val stats by container.gameRepository.observeStats().collectAsState(initial = null)
+    val settings by container.settingsDataStore.settingsFlow.collectAsState(initial = AppSettings())
+    val lowEffects = settings.lowEffectsMode || settings.reducedMotion
+
+    val orderedModes = remember {
+        listOf(
+            GameMode.CLASSIC,
+            GameMode.MYSTERY,
+            GameMode.CHALLENGE,
+            GameMode.TIME_ATTACK,
+            GameMode.DAILY_CHALLENGE
+        )
+    }
+
     Scaffold(
-        topBar = { CmTopBar(title = "Game Modes", onBack = onBack) },
+        topBar = {
+            CmTopBar(
+                title = "Game Modes",
+                onBack = {
+                    container.hapticManager.vibrateLight()
+                    onBack()
+                },
+                coins = stats?.coins,
+                onCoinsClick = {
+                    container.hapticManager.vibrateLight()
+                    onOpenWallet()
+                }
+            )
+        },
         containerColor = Color.Transparent
     ) { padding ->
         CmScreenBackground(modifier = Modifier.fillMaxSize().padding(padding)) {
-            Column(
+            BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .systemBarsPadding()
             ) {
-                GameMode.entries.forEach { mode ->
-                    CmGlassCard(
-                        onClick = {
-                            if (mode == GameMode.DAILY_CHALLENGE) onOpenDailyChallenge()
-                            else onOpenLevelMap(mode)
-                        }
-                    ) {
+                val columns = if (maxWidth < 340.dp) 2 else 3
+                val rows = remember(orderedModes, columns) { orderedModes.chunked(columns) }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rows.forEachIndexed { rowIdx, rowModes ->
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(mode.title, style = MaterialTheme.typography.titleLarge, color = Color(tokens.textColor))
-                                Text(mode.subtitle, style = MaterialTheme.typography.labelMedium, color = Color(tokens.secondaryColor))
-                                Spacer(Modifier.height(6.dp))
-                                Text(mode.description, style = MaterialTheme.typography.bodyMedium, color = Color(tokens.textColor).copy(alpha = 0.8f))
+                            rowModes.forEachIndexed { colIdx, mode ->
+                                val globalIdx = rowIdx * columns + colIdx
+                                ModeGridCard(
+                                    mode = mode,
+                                    index = globalIdx,
+                                    reducedMotion = settings.reducedMotion,
+                                    lowEffects = lowEffects,
+                                    onClick = {
+                                        container.hapticManager.vibrateLight()
+                                        container.soundManager.playButton()
+                                        if (mode == GameMode.DAILY_CHALLENGE) onOpenDailyChallenge()
+                                        else onOpenLevelMap(mode)
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
                             }
-                            Icon(Icons.Rounded.PlayArrow, contentDescription = "Open ${mode.title}", tint = Color(tokens.primaryColor))
+                            // Leave remaining grid slot(s) empty — zero fake modes
+                            val emptySlots = columns - rowModes.size
+                            repeat(emptySlots) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
                         }
                     }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ModeGridCard(
+    mode: GameMode,
+    index: Int,
+    reducedMotion: Boolean,
+    lowEffects: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = remember(mode) { paletteForMode(mode) }
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressScale by rememberPressScale(interactionSource, reducedMotion, 0.95f)
+
+    val entranceAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
+    val entranceScale = remember { Animatable(if (reducedMotion) 1f else 0.90f) }
+
+    LaunchedEffect(reducedMotion) {
+        if (reducedMotion) {
+            entranceAlpha.snapTo(1f)
+            entranceScale.snapTo(1f)
+        } else {
+            kotlinx.coroutines.delay(index * 55L)
+            launch { entranceAlpha.animateTo(1f, tween(240, easing = CmMotionSpecs.SmoothEase)) }
+            launch { entranceScale.animateTo(1f, CmMotionSpecs.GentleSpring) }
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                alpha = entranceAlpha.value
+                scaleX = entranceScale.value * pressScale
+                scaleY = entranceScale.value * pressScale
+            }
+            .shadow(
+                elevation = if (lowEffects) 4.dp else 12.dp,
+                shape = RoundedCornerShape(22.dp),
+                ambientColor = palette.borderStart,
+                spotColor = palette.borderEnd
+            )
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(palette.bgTop.copy(alpha = 0.94f), palette.bgBottom.copy(alpha = 0.96f))))
+            .clickable(interactionSource = interactionSource, indication = null, onClick = onClick)
+    ) {
+        // Glass border
+        Surface(
+            color = Color.Transparent,
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(
+                1.5.dp,
+                Brush.linearGradient(listOf(palette.borderStart.copy(alpha = 0.85f), palette.borderEnd.copy(alpha = 0.70f)))
+            ),
+            modifier = Modifier.matchParentSize()
+        ) {}
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            ModeIllustrationCanvas(
+                mode = mode,
+                reducedMotion = reducedMotion,
+                lowEffects = lowEffects,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(104.dp)
+            )
+
+            // Mode Title Banner
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = palette.bannerColor,
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.35f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = mode.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    fontWeight = FontWeight.ExtraBold,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 5.dp)
+                )
+            }
+
+            // Subtitle
+            Text(
+                text = mode.subtitle,
+                style = MaterialTheme.typography.labelSmall,
+                color = Color.White.copy(alpha = 0.92f),
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+
+            // Short description
+            Text(
+                text = mode.description,
+                style = MaterialTheme.typography.bodySmall.copy(fontSize = 10.sp, lineHeight = 13.sp),
+                color = Color.White.copy(alpha = 0.72f),
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.height(27.dp)
+            )
+
+            // Play Arrow Circle
+            Surface(
+                shape = CircleShape,
+                color = palette.buttonColor,
+                border = BorderStroke(1.4.dp, Color.White.copy(alpha = 0.75f)),
+                modifier = Modifier.size(30.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = "Play ${mode.title}",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
             }
         }
